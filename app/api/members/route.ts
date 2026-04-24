@@ -1,0 +1,110 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { z } from 'zod'
+import { createServerClient, createAdminClient } from '@/lib/supabase-server'
+
+const FAMILLE_MAX_MEMBERS = 5
+
+const MemberSchema = z.object({
+  name: z.string().min(1, 'Nom requis').max(100).trim(),
+  relation: z.string().max(50).trim().optional().or(z.literal('')),
+  phone: z.string().max(20).trim().optional().or(z.literal('')),
+  email: z.string().email('Email invalide').optional().or(z.literal('')),
+})
+
+export async function POST(req: NextRequest) {
+  const supabase = createServerClient()
+  const { data: { user } } = await supabase.auth.getUser()
+
+  if (!user) {
+    return NextResponse.json({ error: 'Non authentifié' }, { status: 401 })
+  }
+
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('plan')
+    .eq('id', user.id)
+    .single()
+
+  if (!profile || (profile.plan !== 'famille' && profile.plan !== 'famille_plus')) {
+    return NextResponse.json(
+      { error: 'Plan insuffisant. Passez au plan Famille pour protéger vos proches.' },
+      { status: 403 }
+    )
+  }
+
+  if (profile.plan === 'famille') {
+    const { count } = await supabase
+      .from('protected_members')
+      .select('*', { count: 'exact', head: true })
+      .eq('owner_id', user.id)
+
+    if ((count ?? 0) >= FAMILLE_MAX_MEMBERS) {
+      return NextResponse.json(
+        { error: `Limite atteinte : le plan Famille permet ${FAMILLE_MAX_MEMBERS} proches maximum.` },
+        { status: 400 }
+      )
+    }
+  }
+
+  const body = await req.json()
+  const parsed = MemberSchema.safeParse(body)
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: 'Données invalides', details: parsed.error.flatten() },
+      { status: 400 }
+    )
+  }
+
+  const { name, relation, phone, email } = parsed.data
+
+  const admin = createAdminClient()
+  const { data, error } = await admin
+    .from('protected_members')
+    .insert({
+      owner_id: user.id,
+      name,
+      relation: relation || null,
+      phone: phone || null,
+      email: email || null,
+    })
+    .select()
+    .single()
+
+  if (error) {
+    console.error('[Members POST]', error)
+    return NextResponse.json({ error: 'Erreur lors de la création du proche.' }, { status: 500 })
+  }
+
+  return NextResponse.json(data, { status: 201 })
+}
+
+export async function DELETE(req: NextRequest) {
+  const supabase = createServerClient()
+  const { data: { user } } = await supabase.auth.getUser()
+
+  if (!user) {
+    return NextResponse.json({ error: 'Non authentifié' }, { status: 401 })
+  }
+
+  const { searchParams } = new URL(req.url)
+  const id = searchParams.get('id')
+
+  const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+  if (!id || !UUID_RE.test(id)) {
+    return NextResponse.json({ error: 'ID du proche invalide.' }, { status: 400 })
+  }
+
+  // RLS + filtre explicite = double protection sur la propriété
+  const { error } = await supabase
+    .from('protected_members')
+    .delete()
+    .eq('id', id)
+    .eq('owner_id', user.id)
+
+  if (error) {
+    console.error('[Members DELETE]', error)
+    return NextResponse.json({ error: 'Erreur lors de la suppression.' }, { status: 500 })
+  }
+
+  return NextResponse.json({ success: true })
+}
