@@ -59,7 +59,7 @@ export default function DashboardClient({ user, profile, analyses, members, just
   const displayName   = profile?.full_name || user.email?.split('@')[0] || 'Utilisateur'
   const firstName     = displayName.split(' ')[0]
   const canFamily     = plan === 'famille' || plan === 'famille_plus'
-  const maxMembers    = plan === 'famille' ? 5 : Infinity
+  const maxMembers    = plan === 'famille' ? 5 : 10
   const canAddMember  = canFamily && members.length < maxMembers
 
   const totalAnalyses = analyses.length
@@ -391,7 +391,7 @@ export default function DashboardClient({ user, profile, analyses, members, just
               <div className="flex items-center justify-between mb-5">
                 <div>
                   <h2 className="font-bold text-slate-900 text-base">Proches protégés</h2>
-                  <p className="text-slate-500 text-sm mt-0.5">{members.length}{plan === 'famille' ? `/${maxMembers}` : ''} proche{members.length !== 1 ? 's' : ''}</p>
+                  <p className="text-slate-500 text-sm mt-0.5">{members.length}/{maxMembers} proche{members.length !== 1 ? 's' : ''}</p>
                 </div>
                 <button
                   onClick={() => { setAddError(null); setShowAddModal(true) }}
@@ -504,7 +504,7 @@ export default function DashboardClient({ user, profile, analyses, members, just
                 {[
                   { name: 'Solo',     price: '4,99',  features: ['Analyses illimitées', 'Historique 30 jours', 'Score détaillé'],  plan: 'solo',         popular: false },
                   { name: 'Famille',  price: '9,99',  features: ['Tout Solo inclus', '5 proches protégés', 'Alertes famille'],    plan: 'famille',      popular: true  },
-                  { name: 'Famille+', price: '14,99', features: ['Tout Famille inclus', 'Proches illimités', 'Alertes SMS'],       plan: 'famille_plus', popular: false },
+                  { name: 'Famille+', price: '14,99', features: ['Tout Famille inclus', '10 proches protégés', 'Alertes SMS'],       plan: 'famille_plus', popular: false },
                 ].map((opt) => (
                   <div key={opt.name} className={clsx(
                     'relative rounded-2xl p-5 flex flex-col border',

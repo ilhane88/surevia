@@ -406,7 +406,7 @@ function SettingsContent() {
                   {[
                     { name: 'Solo',     price: '4,99',  features: ['Analyses illimitées', 'Historique 30 jours', 'Score détaillé'],  plan: 'solo',         popular: false },
                     { name: 'Famille',  price: '9,99',  features: ['Tout Solo inclus', '5 proches protégés', 'Alertes famille'],    plan: 'famille',      popular: true  },
-                    { name: 'Famille+', price: '14,99', features: ['Tout Famille inclus', 'Proches illimités', 'Alertes SMS'],       plan: 'famille_plus', popular: false },
+                    { name: 'Famille+', price: '14,99', features: ['Tout Famille inclus', '10 proches protégés', 'Alertes SMS'],       plan: 'famille_plus', popular: false },
                   ].map((opt) => (
                     <div key={opt.name} className={clsx(
                       'relative rounded-2xl p-5 flex flex-col border',

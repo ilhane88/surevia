@@ -3,8 +3,8 @@ import { z } from 'zod'
 import { createServerClient, createAdminClient } from '@/lib/supabase-server'
 import type { User } from '@supabase/supabase-js'
 
-const FAMILLE_MAX_MEMBERS = 5
-const FAMILLE_PLUS_DAILY_LIMIT = 20   // R1 : max 20 ajouts par 24h pour famille_plus
+const FAMILLE_MAX_MEMBERS      = 5
+const FAMILLE_PLUS_MAX_MEMBERS = 10
 const GET_DEFAULT_LIMIT = 50          // R2 : pagination par défaut
 
 const MemberSchema = z.object({
@@ -90,18 +90,16 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  // R1 : rate limit temporel pour famille_plus (membres illimités → risque d'abus)
+  // Limite max membres (plan famille_plus)
   if (profile.plan === 'famille_plus') {
-    const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString()
-    const { count: recentCount } = await admin
+    const { count } = await admin
       .from('protected_members')
       .select('*', { count: 'exact', head: true })
       .eq('owner_id', user.id)
-      .gte('created_at', since)
-    if ((recentCount ?? 0) >= FAMILLE_PLUS_DAILY_LIMIT) {
+    if ((count ?? 0) >= FAMILLE_PLUS_MAX_MEMBERS) {
       return NextResponse.json(
-        { error: `Limite atteinte : maximum ${FAMILLE_PLUS_DAILY_LIMIT} ajouts par 24h.` },
-        { status: 429 }
+        { error: `Limite atteinte : le plan Famille+ permet ${FAMILLE_PLUS_MAX_MEMBERS} proches maximum.` },
+        { status: 400 }
       )
     }
   }
