@@ -133,7 +133,23 @@ export async function POST(req: NextRequest) {
 
     const { content, content_type, member_id } = parsed.data
 
-    // 5. Hasher le contenu (jamais stocker le texte brut = vie privée)
+    // 5a. Vérifier que le member_id appartient bien à l'utilisateur (anti-IDOR)
+    if (member_id) {
+      if (!user) {
+        return NextResponse.json({ error: 'Authentification requise pour cibler un membre.' }, { status: 401 })
+      }
+      const { data: ownedMember } = await admin
+        .from('protected_members')
+        .select('id')
+        .eq('id', member_id)
+        .eq('owner_id', user.id)
+        .single()
+      if (!ownedMember) {
+        return NextResponse.json({ error: 'Membre introuvable ou non autorisé.' }, { status: 403 })
+      }
+    }
+
+    // 5b. Hasher le contenu (jamais stocker le texte brut = vie privée)
     const contentHash = createHash('sha256').update(content).digest('hex')
 
     // 6. Appeler Claude pour l'analyse

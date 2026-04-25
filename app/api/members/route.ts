@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { createServerClient, createAdminClient } from '@/lib/supabase-server'
+import type { User } from '@supabase/supabase-js'
 
 const FAMILLE_MAX_MEMBERS = 5
 
@@ -11,15 +12,45 @@ const MemberSchema = z.object({
   email: z.string().email('Email invalide').optional().or(z.literal('')),
 })
 
-export async function POST(req: NextRequest) {
-  const supabase = createServerClient()
-  const { data: { user } } = await supabase.auth.getUser()
-
-  if (!user) {
-    return NextResponse.json({ error: 'Non authentifié' }, { status: 401 })
+async function resolveUser(req: NextRequest): Promise<User | null> {
+  const authHeader = req.headers.get('authorization')
+  if (authHeader?.startsWith('Bearer ')) {
+    const token = authHeader.substring(7)
+    const admin = createAdminClient()
+    const { data } = await admin.auth.getUser(token)
+    return data.user ?? null
   }
+  const supabase = createServerClient()
+  const { data } = await supabase.auth.getUser()
+  return data.user ?? null
+}
 
-  const { data: profile } = await supabase
+export async function GET(req: NextRequest) {
+  const user = await resolveUser(req)
+  if (!user) return NextResponse.json({ error: 'Non authentifié' }, { status: 401 })
+
+  const admin = createAdminClient()
+  const { data, error } = await admin
+    .from('protected_members')
+    .select('*')
+    .eq('owner_id', user.id)
+    .eq('is_active', true)
+    .order('created_at', { ascending: false })
+
+  if (error) {
+    console.error('[Members GET]', error)
+    return NextResponse.json({ error: 'Erreur serveur.' }, { status: 500 })
+  }
+  return NextResponse.json(data)
+}
+
+export async function POST(req: NextRequest) {
+  const user = await resolveUser(req)
+  if (!user) return NextResponse.json({ error: 'Non authentifié' }, { status: 401 })
+
+  const admin = createAdminClient()
+
+  const { data: profile } = await admin
     .from('profiles')
     .select('plan')
     .eq('id', user.id)
@@ -33,11 +64,10 @@ export async function POST(req: NextRequest) {
   }
 
   if (profile.plan === 'famille') {
-    const { count } = await supabase
+    const { count } = await admin
       .from('protected_members')
       .select('*', { count: 'exact', head: true })
       .eq('owner_id', user.id)
-
     if ((count ?? 0) >= FAMILLE_MAX_MEMBERS) {
       return NextResponse.json(
         { error: `Limite atteinte : le plan Famille permet ${FAMILLE_MAX_MEMBERS} proches maximum.` },
@@ -56,8 +86,6 @@ export async function POST(req: NextRequest) {
   }
 
   const { name, relation, phone, email } = parsed.data
-
-  const admin = createAdminClient()
   const { data, error } = await admin
     .from('protected_members')
     .insert({
@@ -74,17 +102,12 @@ export async function POST(req: NextRequest) {
     console.error('[Members POST]', error)
     return NextResponse.json({ error: 'Erreur lors de la création du proche.' }, { status: 500 })
   }
-
   return NextResponse.json(data, { status: 201 })
 }
 
 export async function DELETE(req: NextRequest) {
-  const supabase = createServerClient()
-  const { data: { user } } = await supabase.auth.getUser()
-
-  if (!user) {
-    return NextResponse.json({ error: 'Non authentifié' }, { status: 401 })
-  }
+  const user = await resolveUser(req)
+  if (!user) return NextResponse.json({ error: 'Non authentifié' }, { status: 401 })
 
   const { searchParams } = new URL(req.url)
   const id = searchParams.get('id')
@@ -94,8 +117,8 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: 'ID du proche invalide.' }, { status: 400 })
   }
 
-  // RLS + filtre explicite = double protection sur la propriété
-  const { error } = await supabase
+  const admin = createAdminClient()
+  const { error } = await admin
     .from('protected_members')
     .delete()
     .eq('id', id)
@@ -105,6 +128,5 @@ export async function DELETE(req: NextRequest) {
     console.error('[Members DELETE]', error)
     return NextResponse.json({ error: 'Erreur lors de la suppression.' }, { status: 500 })
   }
-
   return NextResponse.json({ success: true })
 }
