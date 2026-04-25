@@ -4,6 +4,8 @@ import { createServerClient, createAdminClient } from '@/lib/supabase-server'
 import type { User } from '@supabase/supabase-js'
 
 const FAMILLE_MAX_MEMBERS = 5
+const FAMILLE_PLUS_DAILY_LIMIT = 20   // R1 : max 20 ajouts par 24h pour famille_plus
+const GET_DEFAULT_LIMIT = 50          // R2 : pagination par défaut
 
 const MemberSchema = z.object({
   name: z.string().min(1, 'Nom requis').max(100).trim(),
@@ -25,25 +27,36 @@ async function resolveUser(req: NextRequest): Promise<User | null> {
   return data.user ?? null
 }
 
+// ── GET /api/members?limit=50&offset=0 ────────────────────────────────────────
 export async function GET(req: NextRequest) {
   const user = await resolveUser(req)
   if (!user) return NextResponse.json({ error: 'Non authentifié' }, { status: 401 })
 
+  const { searchParams } = new URL(req.url)
+  const limit  = Math.min(parseInt(searchParams.get('limit')  || String(GET_DEFAULT_LIMIT), 10), 100)
+  const offset = Math.max(parseInt(searchParams.get('offset') || '0', 10), 0)
+
   const admin = createAdminClient()
-  const { data, error } = await admin
+
+  const { data, error, count } = await admin
     .from('protected_members')
-    .select('*')
+    .select('*', { count: 'exact' })
     .eq('owner_id', user.id)
     .eq('is_active', true)
     .order('created_at', { ascending: false })
+    .range(offset, offset + limit - 1)
 
   if (error) {
-    console.error('[Members GET]', error)
+    console.error('[Members GET]', error.message)
     return NextResponse.json({ error: 'Erreur serveur.' }, { status: 500 })
   }
-  return NextResponse.json(data)
+
+  return NextResponse.json(data, {
+    headers: { 'X-Total-Count': String(count ?? 0) },
+  })
 }
 
+// ── POST /api/members ─────────────────────────────────────────────────────────
 export async function POST(req: NextRequest) {
   const user = await resolveUser(req)
   if (!user) return NextResponse.json({ error: 'Non authentifié' }, { status: 401 })
@@ -63,6 +76,7 @@ export async function POST(req: NextRequest) {
     )
   }
 
+  // Limite max membres (plan famille)
   if (profile.plan === 'famille') {
     const { count } = await admin
       .from('protected_members')
@@ -72,6 +86,22 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         { error: `Limite atteinte : le plan Famille permet ${FAMILLE_MAX_MEMBERS} proches maximum.` },
         { status: 400 }
+      )
+    }
+  }
+
+  // R1 : rate limit temporel pour famille_plus (membres illimités → risque d'abus)
+  if (profile.plan === 'famille_plus') {
+    const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString()
+    const { count: recentCount } = await admin
+      .from('protected_members')
+      .select('*', { count: 'exact', head: true })
+      .eq('owner_id', user.id)
+      .gte('created_at', since)
+    if ((recentCount ?? 0) >= FAMILLE_PLUS_DAILY_LIMIT) {
+      return NextResponse.json(
+        { error: `Limite atteinte : maximum ${FAMILLE_PLUS_DAILY_LIMIT} ajouts par 24h.` },
+        { status: 429 }
       )
     }
   }
@@ -99,12 +129,13 @@ export async function POST(req: NextRequest) {
     .single()
 
   if (error) {
-    console.error('[Members POST]', error)
+    console.error('[Members POST]', error.message)
     return NextResponse.json({ error: 'Erreur lors de la création du proche.' }, { status: 500 })
   }
   return NextResponse.json(data, { status: 201 })
 }
 
+// ── DELETE /api/members?id=<uuid> ─────────────────────────────────────────────
 export async function DELETE(req: NextRequest) {
   const user = await resolveUser(req)
   if (!user) return NextResponse.json({ error: 'Non authentifié' }, { status: 401 })
@@ -125,7 +156,7 @@ export async function DELETE(req: NextRequest) {
     .eq('owner_id', user.id)
 
   if (error) {
-    console.error('[Members DELETE]', error)
+    console.error('[Members DELETE]', error.message)
     return NextResponse.json({ error: 'Erreur lors de la suppression.' }, { status: 500 })
   }
   return NextResponse.json({ success: true })

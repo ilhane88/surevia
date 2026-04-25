@@ -218,7 +218,7 @@ export async function POST(req: NextRequest) {
     )
 
   } catch (error) {
-    console.error('[Analyze API Error]', error)
+    console.error('[Analyze API Error]', error instanceof Error ? error.message : 'Unknown error')
     return NextResponse.json(
       { error: 'INTERNAL_ERROR', message: 'Erreur interne. Veuillez réessayer.' },
       { status: 500 }
@@ -271,7 +271,7 @@ async function triggerFamilyAlert(analysisId: string, memberId: string, analysis
     }
 
   } catch (error) {
-    console.error('[Alert Error]', error)
+    console.error('[Alert Error]', error instanceof Error ? error.message : 'Unknown error')
     // Ne pas faire planter l'analyse principale si l'alerte échoue
   }
 }

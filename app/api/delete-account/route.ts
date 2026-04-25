@@ -35,7 +35,7 @@ export async function DELETE(req: NextRequest) {
 
     return NextResponse.json({ success: true })
   } catch (error) {
-    console.error('[Delete Account Error]', error)
+    console.error('[Delete Account Error]', error instanceof Error ? error.message : 'Unknown error')
     return NextResponse.json({ error: 'Erreur lors de la suppression' }, { status: 500 })
   }
 }

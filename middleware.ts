@@ -108,8 +108,8 @@ export async function middleware(req: NextRequest) {
     return NextResponse.redirect(new URL('/dashboard', req.url))
   }
 
-  // ── API analyze Content-Type validation ────────────────────────────────────
-  if (pathname === '/api/analyze' && req.method === 'POST') {
+  // ── Content-Type validation pour tous les POST /api/* (sauf /api/webhook Stripe)
+  if (req.method === 'POST' && pathname.startsWith('/api/') && pathname !== '/api/webhook') {
     const ct = req.headers.get('content-type')
     if (!ct?.includes('application/json')) {
       return NextResponse.json({ error: 'Content-Type invalide' }, { status: 415 })

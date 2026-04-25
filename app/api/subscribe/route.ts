@@ -73,7 +73,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ url: session.url })
 
   } catch (error) {
-    console.error('[Subscribe] Erreur:', error)
+    console.error('[Subscribe] Erreur:', error instanceof Error ? error.message : 'Unknown error')
     return NextResponse.json({ error: 'Erreur création session' }, { status: 500 })
   }
 }
