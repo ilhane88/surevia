@@ -66,8 +66,8 @@ async function checkRateLimit(ipHash: string, userId: string | null): Promise<{
     return { allowed: true, remaining: FREE_LIMIT - 1 }
   }
 
-  // Reset si la période est expirée
-  if (new Date(rateLimit.reset_at) < new Date()) {
+  // Reset si la période est expirée ou reset_at manquant
+  if (!rateLimit.reset_at || new Date(rateLimit.reset_at) < new Date()) {
     await admin
       .from('rate_limits')
       .update({ count: 1, reset_at: new Date(Date.now() + 24 * 3600 * 1000).toISOString() })
@@ -98,9 +98,19 @@ export async function POST(req: NextRequest) {
                '0.0.0.0'
     const ipHash = createHash('sha256').update(ip + (process.env.HASH_SECRET || 'surevia')).digest('hex')
 
-    // 2. Vérifier l'authentification (optionnelle pour les essais gratuits)
-    const supabase = createServerClient()
-    const { data: { user } } = await supabase.auth.getUser()
+    // 2. Vérifier l'authentification (cookies web ou Bearer token Android)
+    let user = null
+    const authHeader = req.headers.get('authorization')
+    if (authHeader?.startsWith('Bearer ')) {
+      const token = authHeader.substring(7)
+      const adminForAuth = createAdminClient()
+      const { data } = await adminForAuth.auth.getUser(token)
+      user = data.user
+    } else {
+      const supabase = createServerClient()
+      const { data } = await supabase.auth.getUser()
+      user = data.user
+    }
 
     // 3. Vérifier le rate limiting
     const { allowed, remaining } = await checkRateLimit(ipHash, user?.id || null)

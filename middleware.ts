@@ -2,7 +2,7 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 
-const PROTECTED_ROUTES = ['/dashboard', '/famille', '/parametres', '/admin', '/api/subscribe']
+const PROTECTED_ROUTES = ['/dashboard', '/admin', '/api/subscribe']
 const AUTH_ROUTES = ['/login', '/signup']
 const NO_CACHE_ROUTES = ['/dashboard', '/api/']
 
