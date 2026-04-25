@@ -59,7 +59,7 @@ export default function DashboardClient({ user, profile, analyses, members, just
   const displayName   = profile?.full_name || user.email?.split('@')[0] || 'Utilisateur'
   const firstName     = displayName.split(' ')[0]
   const canFamily     = plan === 'famille' || plan === 'famille_plus'
-  const maxMembers    = plan === 'famille' ? 5 : 10
+  const maxMembers    = plan === 'famille' ? 5 : plan === 'famille_plus' ? 10 : 0
   const canAddMember  = canFamily && members.length < maxMembers
 
   const totalAnalyses = analyses.length
@@ -492,7 +492,7 @@ export default function DashboardClient({ user, profile, analyses, members, just
             </div>
             {plan === 'free' && (
               <div className="mt-4 bg-blue-50 border border-blue-100 rounded-xl p-4 text-sm text-blue-700">
-                Plan gratuit · Passez à un plan payant pour des analyses illimitées et la protection famille.
+                Plan gratuit · Passez au plan Solo pour des analyses illimitées, ou Famille pour protéger vos proches.
               </div>
             )}
           </div>
@@ -502,7 +502,7 @@ export default function DashboardClient({ user, profile, analyses, members, just
             const ALL_PLANS = [
               { name: 'Solo',     price: '4,99',  features: ['Analyses illimitées', 'Historique 30 jours', 'Score détaillé'], plan: 'solo' },
               { name: 'Famille',  price: '9,99',  features: ['Tout Solo inclus', '5 proches protégés', 'Alertes famille'],   plan: 'famille' },
-              { name: 'Famille+', price: '14,99', features: ['Tout Famille inclus', '10 proches protégés', 'Alertes SMS'],   plan: 'famille_plus' },
+              { name: 'Famille+', price: '14,99', features: ['Tout Famille inclus', '10 proches protégés', 'Alertes email prioritaires'],   plan: 'famille_plus' },
             ]
             const currentIdx   = PLAN_ORDER.indexOf(plan)
             const visiblePlans = plan === 'free'

@@ -393,7 +393,7 @@ function SettingsContent() {
                   <svg className="w-4 h-4 flex-shrink-0 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z" />
                   </svg>
-                  Passez à un plan payant pour des analyses illimitées et la protection de votre famille.
+                  Passez au plan Solo pour des analyses illimitées, ou Famille pour protéger vos proches.
                 </div>
               )}
             </div>
@@ -404,7 +404,7 @@ function SettingsContent() {
               const ALL_PLANS = [
                 { name: 'Solo',     price: '4,99',  features: ['Analyses illimitées', 'Historique 30 jours', 'Score détaillé'], plan: 'solo' },
                 { name: 'Famille',  price: '9,99',  features: ['Tout Solo inclus', '5 proches protégés', 'Alertes famille'],   plan: 'famille' },
-                { name: 'Famille+', price: '14,99', features: ['Tout Famille inclus', '10 proches protégés', 'Alertes SMS'],   plan: 'famille_plus' },
+                { name: 'Famille+', price: '14,99', features: ['Tout Famille inclus', '10 proches protégés', 'Alertes email prioritaires'],   plan: 'famille_plus' },
               ]
               const currentIdx  = PLAN_ORDER.indexOf(plan)
               const visiblePlans = plan === 'free'

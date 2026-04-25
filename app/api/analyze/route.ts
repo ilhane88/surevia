@@ -99,12 +99,12 @@ export async function POST(req: NextRequest) {
     const ipHash = createHash('sha256').update(ip + (process.env.HASH_SECRET || 'surevia')).digest('hex')
 
     // 2. Vérifier l'authentification (cookies web ou Bearer token Android)
+    const admin = createAdminClient()
     let user = null
     const authHeader = req.headers.get('authorization')
     if (authHeader?.startsWith('Bearer ')) {
       const token = authHeader.substring(7)
-      const adminForAuth = createAdminClient()
-      const { data } = await adminForAuth.auth.getUser(token)
+      const { data } = await admin.auth.getUser(token)
       user = data.user
     } else {
       const supabase = createServerClient()
@@ -172,7 +172,6 @@ export async function POST(req: NextRequest) {
     }
 
     // 8. Sauvegarder l'analyse en base (sans le contenu brut)
-    const admin = createAdminClient()
     const { data: savedAnalysis } = await admin
       .from('analyses')
       .insert({
