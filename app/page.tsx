@@ -887,7 +887,7 @@ export default function HomePage() {
         <div className="max-w-4xl mx-auto px-5 py-8">
           <dl className="grid grid-cols-2 sm:grid-cols-4 gap-6 text-center">
             {[
-              { value: 'Claude', label: 'IA utilisée',      sub: 'par Anthropic' },
+              { value: 'IA',     label: 'Analyse avancée',   sub: 'dernière génération' },
               { value: '< 3 s',  label: 'Temps d\'analyse', sub: 'par requête' },
               { value: '0',      label: 'Donnée stockée',   sub: 'RGPD strict' },
               { value: '24/7',   label: 'Protection',       sub: 'toute l\'année' },
