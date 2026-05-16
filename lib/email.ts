@@ -1,8 +1,25 @@
-import { Resend } from 'resend'
+import nodemailer from 'nodemailer'
 
-function getResend() {
-  if (!process.env.RESEND_API_KEY) throw new Error('RESEND_API_KEY non définie')
-  return new Resend(process.env.RESEND_API_KEY)
+function getTransporter() {
+  return nodemailer.createTransport({
+    host: process.env.SMTP_HOST || 'ssl0.ovh.net',
+    port: Number(process.env.SMTP_PORT) || 465,
+    secure: true,
+    auth: {
+      user: process.env.SMTP_USER,
+      pass: process.env.SMTP_PASS,
+    },
+  })
+}
+
+async function sendEmail({ to, subject, html }: { to: string; subject: string; html: string }) {
+  const transporter = getTransporter()
+  await transporter.sendMail({
+    from: `Surevia <${process.env.SMTP_USER || 'contact@surevia.fr'}>`,
+    to,
+    subject,
+    html,
+  })
 }
 
 function escapeHtml(str: string): string {
@@ -14,7 +31,6 @@ function escapeHtml(str: string): string {
     .replace(/'/g, '&#x27;')
 }
 
-const FROM = process.env.RESEND_FROM_EMAIL || 'Surevia <contact@surevia.fr>'
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://surevia.fr'
 
 const planLabels: Record<string, string> = {
@@ -145,12 +161,7 @@ export async function sendFamilyAlertEmail({
     </td></tr></table>
   `
 
-  await getResend().emails.send({
-    from: FROM,
-    to,
-    subject,
-    html: baseLayout(content),
-  })
+  await sendEmail({ to, subject, html: baseLayout(content) })
 }
 
 // ============================================================
@@ -196,12 +207,7 @@ export async function sendPaymentConfirmationEmail({
     </td></tr></table>
   `
 
-  await getResend().emails.send({
-    from: FROM,
-    to,
-    subject: '✅ Paiement confirmé — Bienvenue sur Surevia',
-    html: baseLayout(content),
-  })
+  await sendEmail({ to, subject: '✅ Paiement confirmé — Bienvenue sur Surevia', html: baseLayout(content) })
 }
 
 // ============================================================
@@ -254,12 +260,7 @@ export async function sendInviteEmail({
     </p>
   `
 
-  await getResend().emails.send({
-    from: FROM,
-    to,
-    subject: `${ownerName} vous a inscrit sur Surevia — définissez votre mot de passe`,
-    html: baseLayout(content),
-  })
+  await sendEmail({ to, subject: `${ownerName} vous a inscrit sur Surevia — définissez votre mot de passe`, html: baseLayout(content) })
 }
 
 // ============================================================
@@ -311,12 +312,7 @@ export async function sendWelcomeEmail({
     </p>
   `
 
-  await getResend().emails.send({
-    from: FROM,
-    to,
-    subject: 'Bienvenue sur Surevia — votre protection anti-arnaque est prête',
-    html: baseLayout(content),
-  })
+  await sendEmail({ to, subject: 'Bienvenue sur Surevia — votre protection anti-arnaque est prête', html: baseLayout(content) })
 }
 
 // ============================================================
@@ -370,12 +366,7 @@ export async function sendInviteAcceptedEmail({
     </td></tr></table>
   `
 
-  await getResend().emails.send({
-    from: FROM,
-    to,
-    subject: `${memberName} a rejoint votre famille Surevia`,
-    html: baseLayout(content),
-  })
+  await sendEmail({ to, subject: `${memberName} a rejoint votre famille Surevia`, html: baseLayout(content) })
 }
 
 // ============================================================
@@ -421,10 +412,5 @@ export async function sendPaymentFailedEmail({
     </td></tr></table>
   `
 
-  await getResend().emails.send({
-    from: FROM,
-    to,
-    subject: '⚠️ Problème de paiement — Action requise',
-    html: baseLayout(content),
-  })
+  await sendEmail({ to, subject: '⚠️ Problème de paiement — Action requise', html: baseLayout(content) })
 }
