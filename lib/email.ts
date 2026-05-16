@@ -14,8 +14,8 @@ function escapeHtml(str: string): string {
     .replace(/'/g, '&#x27;')
 }
 
-const FROM = process.env.RESEND_FROM_EMAIL || 'Surevia <noreply@surevia.app>'
-const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://surevia.app'
+const FROM = process.env.RESEND_FROM_EMAIL || 'Surevia <contact@surevia.fr>'
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://surevia.fr'
 
 const planLabels: Record<string, string> = {
   solo: 'Solo (4,99 €/mois)',
