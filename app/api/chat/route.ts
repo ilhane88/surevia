@@ -78,32 +78,18 @@ export async function POST(req: NextRequest) {
 
   const client = new Anthropic()
 
-  const stream = await client.messages.create({
-    model: 'claude-sonnet-4-20250514',
+  const message = await client.messages.create({
+    model: 'claude-sonnet-4-6',
     max_tokens: 1024,
     system: SYSTEM_PROMPT,
     messages: parsed.data.messages.map(m => ({ role: m.role, content: m.content })),
-    stream: true,
   })
 
-  const encoder = new TextEncoder()
-  const readable = new ReadableStream({
-    async start(controller) {
-      try {
-        for await (const chunk of stream) {
-          if (chunk.type === 'content_block_delta' && chunk.delta.type === 'text_delta') {
-            controller.enqueue(encoder.encode(chunk.delta.text))
-          }
-        }
-      } finally {
-        controller.close()
-      }
-    },
-  })
+  const reply = message.content[0].type === 'text' ? message.content[0].text : ''
 
-  return new Response(readable, {
+  return new Response(JSON.stringify({ reply }), {
     headers: {
-      'Content-Type': 'text/plain; charset=utf-8',
+      'Content-Type': 'application/json',
       'X-Content-Type-Options': 'nosniff',
       'Cache-Control': 'no-store',
     },
