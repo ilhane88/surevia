@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { createAdminClient } from '@/lib/supabase-server'
 import { createHmac } from 'crypto'
+import { sendWelcomeEmail, sendInviteAcceptedEmail } from '@/lib/email'
 
 // ── In-memory rate limiter (resets on cold start, suffisant pour MVP) ─────────
 const signupAttempts = new Map<string, { count: number; resetAt: number }>()
@@ -107,7 +108,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: authError.message }, { status: 400 })
     }
 
-    // ── 6. Lier le compte à l'invitation famille (si présent) ────────────────
+    const normalizedEmail = (email as string).trim().toLowerCase()
+    const safeName = (fullName as string).trim()
+
+    // ── 6. Email de bienvenue (non-bloquant) ─────────────────────────────────
+    sendWelcomeEmail({ to: normalizedEmail, name: safeName }).catch(() => {})
+
+    // ── 7. Lier le compte à l'invitation famille (si présent) ────────────────
     if (typeof invite_token === 'string' && invite_token) {
       try {
         const admin = createAdminClient()
@@ -116,8 +123,6 @@ export async function POST(req: NextRequest) {
           .select('id, owner_id, email, status, expires_at')
           .eq('token', invite_token)
           .single()
-
-        const normalizedEmail = (email as string).trim().toLowerCase()
 
         if (
           invitation &&
@@ -135,6 +140,22 @@ export async function POST(req: NextRequest) {
           if (newProfile) {
             await admin.from('profiles').update({ family_owner_id: invitation.owner_id }).eq('id', newProfile.id)
             await admin.from('family_invitations').update({ status: 'accepted' }).eq('id', invitation.id)
+
+            // Notifier l'owner
+            const { data: ownerProfile } = await admin
+              .from('profiles')
+              .select('email, full_name')
+              .eq('id', invitation.owner_id)
+              .single()
+
+            if (ownerProfile?.email) {
+              sendInviteAcceptedEmail({
+                to: ownerProfile.email,
+                ownerName: ownerProfile.full_name,
+                memberName: safeName,
+                memberEmail: normalizedEmail,
+              }).catch(() => {})
+            }
           }
         }
       } catch (linkErr) {

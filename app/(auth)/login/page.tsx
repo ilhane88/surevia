@@ -8,9 +8,12 @@ import { createBrowserClient } from '@/lib/supabase'
 function LoginForm() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const resetSuccess = searchParams.get('reset') === 'success'
+  const resetSuccess  = searchParams.get('reset') === 'success'
+  const inviteToken   = searchParams.get('invite')
+  const inviteEmail   = searchParams.get('email')
+  const isInviteFlow  = Boolean(inviteToken && inviteEmail)
 
-  const [email, setEmail]       = useState('')
+  const [email, setEmail]       = useState(inviteEmail ?? '')
   const [password, setPassword] = useState('')
   const [loading, setLoading]   = useState(false)
   const [googleLoading, setGoogleLoading] = useState(false)
@@ -39,6 +42,18 @@ function LoginForm() {
       }
       localStorage.setItem('surevia_remember', rememberMe ? '1' : '0')
       sessionStorage.setItem('surevia_alive', '1')
+
+      // Si on vient d'un lien d'invitation, accepter l'invitation avant de rediriger
+      if (inviteToken) {
+        try {
+          await fetch('/api/invite/accept', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ token: inviteToken }),
+          })
+        } catch { /* non-bloquant */ }
+      }
+
       window.location.href = '/dashboard'
     } catch {
       setError('Connexion impossible. Vérifiez votre connexion internet.')
@@ -72,9 +87,25 @@ function LoginForm() {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
             </svg>
           </div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Bon retour !</h1>
-          <p className="text-slate-500 mt-1 text-sm">Connectez-vous pour protéger vos proches</p>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+            {isInviteFlow ? 'Connectez-vous pour rejoindre' : 'Bon retour !'}
+          </h1>
+          <p className="text-slate-500 mt-1 text-sm">
+            {isInviteFlow ? 'Connectez-vous pour accepter l\'invitation famille' : 'Connectez-vous pour protéger vos proches'}
+          </p>
         </div>
+
+        {/* Bandeau invitation */}
+        {isInviteFlow && (
+          <div className="mb-5 flex items-start gap-3 bg-blue-50 border border-blue-200 rounded-xl p-3.5">
+            <svg className="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z" />
+            </svg>
+            <p className="text-blue-700 text-sm">
+              Vous allez rejoindre la famille Surevia d'un proche. Après connexion, votre compte sera automatiquement lié.
+            </p>
+          </div>
+        )}
 
         {/* Reset success */}
         {resetSuccess && (

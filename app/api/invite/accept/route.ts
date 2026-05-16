@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminClient, createServerClient } from '@/lib/supabase-server'
+import { sendInviteAcceptedEmail } from '@/lib/email'
 
 // ── POST /api/invite/accept — lier le compte après inscription ─────────────────
 // Appelé juste après la création de compte si un invite_token était présent
@@ -46,6 +47,21 @@ export async function POST(req: NextRequest) {
       .from('family_invitations')
       .update({ status: 'accepted' })
       .eq('id', invitation.id)
+
+    // Notifier l'owner (non-bloquant)
+    const [{ data: ownerProfile }, { data: memberProfile }] = await Promise.all([
+      admin.from('profiles').select('email, full_name').eq('id', invitation.owner_id).single(),
+      admin.from('profiles').select('full_name').eq('id', user.id).single(),
+    ])
+
+    if (ownerProfile?.email) {
+      sendInviteAcceptedEmail({
+        to: ownerProfile.email,
+        ownerName: ownerProfile.full_name,
+        memberName: memberProfile?.full_name || user.email || 'Votre proche',
+        memberEmail: user.email!,
+      }).catch(() => {})
+    }
 
     return NextResponse.json({ ok: true })
   } catch (err) {

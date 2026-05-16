@@ -261,7 +261,123 @@ export async function sendInviteEmail({
 }
 
 // ============================================================
-// Email 4 : Paiement échoué
+// Email 4 : Bienvenue (après inscription)
+// ============================================================
+export async function sendWelcomeEmail({
+  to,
+  name,
+}: {
+  to: string
+  name: string | null
+}): Promise<void> {
+  const safeName = escapeHtml(name || 'cher utilisateur')
+
+  const content = `
+    <div style="text-align:center;margin-bottom:28px;">
+      <div style="display:inline-block;background:#eff6ff;border:2px solid #bfdbfe;border-radius:50%;width:64px;height:64px;line-height:64px;font-size:28px;margin-bottom:16px;">🛡️</div>
+      <h1 style="margin:0 0 8px;color:#0f172a;font-size:24px;font-weight:700;">Bienvenue sur Surevia !</h1>
+      <p style="margin:0;color:#64748b;font-size:15px;">Votre protection anti-arnaque est activée.</p>
+    </div>
+
+    <p style="color:#334155;font-size:16px;line-height:1.6;margin:0 0 16px;">
+      Bonjour ${safeName},
+    </p>
+    <p style="color:#334155;font-size:16px;line-height:1.6;margin:0 0 24px;">
+      Votre compte Surevia a bien été créé. Vérifiez votre boîte mail pour confirmer votre adresse email et accéder à votre tableau de bord.
+    </p>
+
+    <table cellpadding="0" cellspacing="0" width="100%" style="background:#f8fafc;border-radius:12px;padding:20px;margin-bottom:24px;">
+      <tr><td>
+        <p style="margin:0 0 12px;color:#0f172a;font-size:15px;font-weight:600;">Ce que vous pouvez faire avec Surevia :</p>
+        <ul style="margin:0;padding-left:20px;color:#475569;font-size:14px;line-height:2;">
+          <li>Analyser un SMS, email ou lien suspect en 3 secondes</li>
+          <li>Obtenir un verdict clair : arnaque, suspect ou légitime</li>
+          <li>Protéger vos proches et recevoir des alertes en temps réel</li>
+          <li>Discuter avec notre assistant IA si vous avez un doute</li>
+        </ul>
+      </td></tr>
+    </table>
+
+    <table cellpadding="0" cellspacing="0" width="100%"><tr><td align="center">
+      <a href="${APP_URL}/login" style="display:inline-block;background:#3b82f6;color:#fff;font-size:15px;font-weight:700;padding:14px 32px;border-radius:10px;text-decoration:none;">
+        Accéder à mon compte →
+      </a>
+    </td></tr></table>
+
+    <p style="text-align:center;color:#94a3b8;font-size:12px;margin-top:20px;">
+      Si vous n'êtes pas à l'origine de cette inscription, ignorez cet email.
+    </p>
+  `
+
+  await getResend().emails.send({
+    from: FROM,
+    to,
+    subject: 'Bienvenue sur Surevia — votre protection anti-arnaque est prête',
+    html: baseLayout(content),
+  })
+}
+
+// ============================================================
+// Email 5 : Invitation acceptée (notification à l'owner)
+// ============================================================
+export async function sendInviteAcceptedEmail({
+  to,
+  ownerName,
+  memberName,
+  memberEmail,
+}: {
+  to: string
+  ownerName: string | null
+  memberName: string
+  memberEmail: string
+}): Promise<void> {
+  const safeOwner  = escapeHtml(ownerName || 'cher utilisateur')
+  const safeMember = escapeHtml(memberName)
+  const safeMemberEmail = escapeHtml(memberEmail)
+
+  const content = `
+    <div style="text-align:center;margin-bottom:28px;">
+      <div style="display:inline-block;background:#f0fdf4;border:2px solid #86efac;border-radius:50%;width:64px;height:64px;line-height:64px;font-size:28px;margin-bottom:16px;">✅</div>
+      <h1 style="margin:0 0 8px;color:#0f172a;font-size:24px;font-weight:700;">Un proche a rejoint votre famille !</h1>
+    </div>
+
+    <p style="color:#334155;font-size:16px;line-height:1.6;margin:0 0 16px;">
+      Bonjour ${safeOwner},
+    </p>
+    <p style="color:#334155;font-size:16px;line-height:1.6;margin:0 0 24px;">
+      Votre proche <strong>${safeMember}</strong> (${safeMemberEmail}) vient d'accepter votre invitation et a rejoint votre famille Surevia.
+    </p>
+
+    <table cellpadding="0" cellspacing="0" width="100%" style="background:#f0fdf4;border:1px solid #86efac;border-radius:12px;padding:16px 20px;margin-bottom:28px;">
+      <tr>
+        <td width="24" valign="top" style="padding-top:2px;">
+          <span style="color:#16a34a;font-size:16px;">🔔</span>
+        </td>
+        <td style="padding-left:10px;">
+          <p style="margin:0;color:#15803d;font-size:14px;line-height:1.6;">
+            Vous recevrez désormais une alerte automatique si une arnaque est détectée sur le compte de <strong>${safeMember}</strong>.
+          </p>
+        </td>
+      </tr>
+    </table>
+
+    <table cellpadding="0" cellspacing="0" width="100%"><tr><td align="center">
+      <a href="${APP_URL}/dashboard" style="display:inline-block;background:#3b82f6;color:#fff;font-size:15px;font-weight:700;padding:14px 32px;border-radius:10px;text-decoration:none;">
+        Voir ma famille sur Surevia →
+      </a>
+    </td></tr></table>
+  `
+
+  await getResend().emails.send({
+    from: FROM,
+    to,
+    subject: `${memberName} a rejoint votre famille Surevia`,
+    html: baseLayout(content),
+  })
+}
+
+// ============================================================
+// Email 6 : Paiement échoué
 // ============================================================
 export async function sendPaymentFailedEmail({
   to,

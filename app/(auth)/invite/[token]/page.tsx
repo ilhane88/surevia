@@ -11,6 +11,13 @@ interface InviteData {
   error?: string
 }
 
+const Spinner = () => (
+  <svg className="w-8 h-8 animate-spin text-blue-500" fill="none" viewBox="0 0 24 24">
+    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+  </svg>
+)
+
 export default function InvitePage() {
   const { token } = useParams<{ token: string }>()
   const router = useRouter()
@@ -28,10 +35,7 @@ export default function InvitePage() {
   if (loading) {
     return (
       <div className="min-h-screen bg-[#080d17] flex items-center justify-center">
-        <svg className="w-8 h-8 animate-spin text-blue-500" fill="none" viewBox="0 0 24 24">
-          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-        </svg>
+        <Spinner />
       </div>
     )
   }
@@ -55,16 +59,18 @@ export default function InvitePage() {
     )
   }
 
-  function handleAccept() {
-    const params = new URLSearchParams({
-      invite: token,
-      email: data!.email!,
-    })
+  function handleNewAccount() {
+    const params = new URLSearchParams({ invite: token, email: data!.email! })
     router.push(`/signup?${params.toString()}`)
   }
 
+  function handleExistingAccount() {
+    const params = new URLSearchParams({ invite: token, email: data!.email! })
+    router.push(`/login?${params.toString()}`)
+  }
+
   return (
-    <div className="min-h-screen bg-[#080d17] flex items-center justify-center px-4">
+    <div className="min-h-screen bg-[#080d17] flex items-center justify-center px-4 py-12">
       <div className="w-full max-w-md">
         <div className="bg-white rounded-2xl shadow-xl shadow-slate-200 border border-slate-200/80 p-8">
 
@@ -84,9 +90,9 @@ export default function InvitePage() {
           {/* Avantages */}
           <div className="bg-blue-50 border border-blue-200/80 rounded-xl p-4 mb-6 space-y-2.5">
             {[
-              'Analysez les arnaques depuis votre téléphone',
-              'Votre proche est alerté si quelque chose est suspect',
-              'Compte gratuit, déjà couvert par leur abonnement',
+              'Analysez les messages suspects depuis votre téléphone',
+              'Votre proche est alerté si quelque chose est dangereux',
+              'Compte gratuit, couvert par leur abonnement',
             ].map((item) => (
               <div key={item} className="flex items-start gap-2.5">
                 <div className="w-4 h-4 bg-blue-600 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
@@ -100,25 +106,31 @@ export default function InvitePage() {
           </div>
 
           {/* Email affiché */}
-          <div className="mb-5">
-            <p className="text-xs font-semibold text-slate-500 mb-1.5">Votre compte sera créé avec l'email :</p>
+          <div className="mb-6">
+            <p className="text-xs font-semibold text-slate-500 mb-1.5">Invitation envoyée à :</p>
             <div className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-slate-700 text-sm font-medium">
               {data.email}
             </div>
           </div>
 
+          {/* CTA principal */}
           <button
-            onClick={handleAccept}
-            className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3.5 px-6 rounded-xl transition-all shadow-md shadow-blue-600/20 text-sm active:scale-[0.98]"
+            onClick={handleNewAccount}
+            className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3.5 px-6 rounded-xl transition-all shadow-md shadow-blue-600/20 text-sm active:scale-[0.98] mb-3"
           >
-            Rejoindre la famille Surevia →
+            Créer mon compte et rejoindre →
+          </button>
+
+          {/* CTA secondaire */}
+          <button
+            onClick={handleExistingAccount}
+            className="w-full bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 font-semibold py-3.5 px-6 rounded-xl transition-all text-sm active:scale-[0.98]"
+          >
+            J'ai déjà un compte — me connecter
           </button>
 
           <p className="text-center text-xs text-slate-400 mt-4">
-            Déjà un compte ?{' '}
-            <Link href="/login" className="text-blue-600 hover:text-blue-700 font-medium">
-              Se connecter
-            </Link>
+            Ce lien est valable 7 jours.
           </p>
         </div>
       </div>
