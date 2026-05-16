@@ -106,10 +106,12 @@ function SettingsContent() {
   // Billing state
   const [plan, setPlan]   = useState('free')
   const [endDate, setEndDate] = useState<string | null>(null)
+  const [portalLoading, setPortalLoading] = useState(false)
 
   // Danger Zone state
   const [showDeleteModal, setShowDeleteModal] = useState(false)
   const [deleteInput, setDeleteInput]         = useState('')
+  const [deletePassword, setDeletePassword]   = useState('')
   const [deleting, setDeleting]               = useState(false)
 
   const supabase = createBrowserClient()
@@ -147,6 +149,9 @@ function SettingsContent() {
     if (newPwd.length < 8) { showToast('Le mot de passe doit contenir au moins 8 caractères.', 'error'); return }
     setSavingPwd(true)
     try {
+      // Vérifier le mot de passe actuel via re-authentification
+      const { error: verifyError } = await supabase.auth.signInWithPassword({ email, password: currentPwd })
+      if (verifyError) { showToast('Mot de passe actuel incorrect.', 'error'); return }
       const { error } = await supabase.auth.updateUser({ password: newPwd })
       if (error) showToast(`Erreur : ${error.message}`, 'error')
       else { showToast('Mot de passe mis à jour.', 'success'); setCurrentPwd(''); setNewPwd(''); setConfirmPwd('') }
@@ -156,17 +161,41 @@ function SettingsContent() {
   }
 
   async function handleDeleteAccount() {
-    if (deleteInput !== 'DELETE') return
+    if (deleteInput !== 'DELETE' || !deletePassword) return
     setDeleting(true)
     try {
-      const res = await fetch('/api/delete-account', { method: 'DELETE' })
-      if (res.ok) { await supabase.auth.signOut(); router.push('/') }
-      else showToast('Impossible de supprimer le compte. Contactez le support.', 'error')
+      const res = await fetch('/api/delete-account', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: deletePassword }),
+      })
+      if (res.ok) {
+        await supabase.auth.signOut()
+        router.push('/')
+      } else {
+        const data = await res.json().catch(() => ({}))
+        showToast(data.error ?? 'Impossible de supprimer le compte. Contactez le support.', 'error')
+      }
     } catch {
       showToast('Contactez support@surevia.fr pour supprimer votre compte.', 'error')
     } finally {
       setDeleting(false)
       setShowDeleteModal(false)
+      setDeletePassword('')
+    }
+  }
+
+  async function handleManageSubscription() {
+    setPortalLoading(true)
+    try {
+      const res = await fetch('/api/portal', { method: 'POST' })
+      const data = await res.json()
+      if (data.url) window.location.href = data.url
+      else showToast('Impossible d\'accéder au portail. Réessayez.', 'error')
+    } catch {
+      showToast('Erreur lors de l\'accès au portail.', 'error')
+    } finally {
+      setPortalLoading(false)
     }
   }
 
@@ -388,13 +417,30 @@ function SettingsContent() {
                   </div>
                 )}
               </div>
-              {plan === 'free' && (
+              {plan === 'free' ? (
                 <div className="bg-blue-50 border border-blue-100 rounded-xl p-4 text-sm text-blue-700 flex items-center gap-3">
                   <svg className="w-4 h-4 flex-shrink-0 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z" />
                   </svg>
                   Passez au plan Solo pour des analyses illimitées, ou Famille pour protéger vos proches.
                 </div>
+              ) : (
+                <button
+                  onClick={handleManageSubscription}
+                  disabled={portalLoading}
+                  className="flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-slate-900 border border-slate-200 hover:border-slate-300 bg-white hover:bg-slate-50 px-4 py-2.5 rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {portalLoading ? (
+                    <><Spinner className="w-4 h-4" /> Chargement…</>
+                  ) : (
+                    <>
+                      <svg className="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M10.5 6h9.75M10.5 6a1.5 1.5 0 11-3 0m3 0a1.5 1.5 0 10-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-9.75 0h9.75" />
+                      </svg>
+                      Gérer mon abonnement
+                    </>
+                  )}
+                </button>
               )}
             </div>
 
@@ -514,24 +560,32 @@ function SettingsContent() {
               </div>
             </div>
             <p className="text-slate-700 text-sm leading-relaxed mb-5">
-              Tapez <span className="font-bold text-red-600 font-mono bg-red-50 px-1.5 py-0.5 rounded">DELETE</span> pour confirmer la suppression de votre compte.
+              Tapez <span className="font-bold text-red-600 font-mono bg-red-50 px-1.5 py-0.5 rounded">DELETE</span> et confirmez votre mot de passe pour supprimer votre compte.
             </p>
             <input
               type="text"
               value={deleteInput}
               onChange={(e) => setDeleteInput(e.target.value)}
               placeholder="Tapez DELETE pour confirmer"
-              className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-slate-900 text-[15px] mb-4 focus:outline-none focus:ring-2 focus:ring-red-500/30 focus:border-red-400 transition-all"
+              className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-slate-900 text-[15px] mb-3 focus:outline-none focus:ring-2 focus:ring-red-500/30 focus:border-red-400 transition-all"
               autoComplete="off"
             />
+            <input
+              type="password"
+              value={deletePassword}
+              onChange={(e) => setDeletePassword(e.target.value)}
+              placeholder="Votre mot de passe"
+              className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-slate-900 text-[15px] mb-4 focus:outline-none focus:ring-2 focus:ring-red-500/30 focus:border-red-400 transition-all"
+              autoComplete="current-password"
+            />
             <div className="flex gap-3">
-              <button onClick={() => { setShowDeleteModal(false); setDeleteInput('') }}
+              <button onClick={() => { setShowDeleteModal(false); setDeleteInput(''); setDeletePassword('') }}
                 className="flex-1 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 font-semibold py-3 rounded-xl transition-all text-sm">
                 Annuler
               </button>
               <button
                 onClick={handleDeleteAccount}
-                disabled={deleteInput !== 'DELETE' || deleting}
+                disabled={deleteInput !== 'DELETE' || !deletePassword || deleting}
                 className="flex-1 bg-red-600 hover:bg-red-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold py-3 rounded-xl transition-all text-sm flex items-center justify-center gap-2 shadow-md shadow-red-600/20 active:scale-[0.97]"
               >
                 {deleting ? <><Spinner className="w-4 h-4" /> Suppression…</> : 'Supprimer définitivement'}

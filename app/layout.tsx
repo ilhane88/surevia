@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { Plus_Jakarta_Sans } from 'next/font/google'
+import CookieBanner from '@/components/CookieBanner'
 import './globals.css'
 
 const jakarta = Plus_Jakarta_Sans({
@@ -20,6 +21,7 @@ export const metadata: Metadata = {
     description: 'Détectez les arnaques en secondes. Protégez vos proches avec des alertes en temps réel.',
     type: 'website',
     locale: 'fr_FR',
+    images: [{ url: '/opengraph-image', width: 1200, height: 630, alt: 'Surevia' }],
   },
   twitter: {
     card: 'summary_large_image',
@@ -35,6 +37,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="antialiased min-h-screen bg-[#080d17] text-white">
         <a href="#main-content" className="skip-nav">Aller au contenu principal</a>
         {children}
+        <CookieBanner />
       </body>
     </html>
   )

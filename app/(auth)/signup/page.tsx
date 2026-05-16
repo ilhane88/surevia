@@ -1,18 +1,46 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState, useEffect, Suspense } from 'react'
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 import { createBrowserClient } from '@/lib/supabase'
 
 export default function SignupPage() {
+  return (
+    <Suspense fallback={
+      <div className="w-full max-w-md flex items-center justify-center py-20">
+        <svg className="w-8 h-8 animate-spin text-blue-500" fill="none" viewBox="0 0 24 24">
+          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+        </svg>
+      </div>
+    }>
+      <SignupForm />
+    </Suspense>
+  )
+}
+
+function SignupForm() {
+  const loadedAt    = useRef(Date.now())
+  const searchParams = useSearchParams()
+  const inviteToken = searchParams.get('invite')
+  const inviteEmail = searchParams.get('email')
+  const isInvite    = Boolean(inviteToken && inviteEmail)
+
   const [fullName, setFullName]   = useState('')
-  const [email, setEmail]         = useState('')
+  const [email, setEmail]         = useState(inviteEmail ?? '')
   const [password, setPassword]   = useState('')
+  const [honeypot, setHoneypot]   = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading]     = useState(false)
   const [googleLoading, setGoogleLoading] = useState(false)
   const [error, setError]         = useState<string | null>(null)
   const [success, setSuccess]     = useState(false)
+
+  // Synchronise l'email si les searchParams changent
+  useEffect(() => {
+    if (inviteEmail) setEmail(inviteEmail)
+  }, [inviteEmail])
 
   const passwordStrength = getPasswordStrength(password)
 
@@ -29,26 +57,26 @@ export default function SignupPage() {
     }
 
     try {
-      const supabase = createBrowserClient()
-      const { error: authError } = await supabase.auth.signUp({
-        email: email.trim(),
-        password,
-        options: {
-          data: { full_name: fullName.trim() },
-          emailRedirectTo: `${window.location.origin}/auth/callback?next=/dashboard`,
-        },
+      const res = await fetch('/api/signup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email:        email.trim(),
+          password,
+          fullName:     fullName.trim(),
+          invite_token: inviteToken ?? undefined,
+          _hp: honeypot,
+          _t:  loadedAt.current,
+        }),
       })
-      if (authError) {
-        const msg = authError.message.toLowerCase()
-        if (msg.includes('already') || msg.includes('registered') || msg.includes('exists')) {
-          setError('Un compte existe déjà avec cet email. Connectez-vous.')
-        } else if (msg.includes('password')) {
-          setError('Le mot de passe doit contenir au moins 6 caractères.')
-        } else {
-          setError(`Erreur : ${authError.message}`)
-        }
+
+      const data = await res.json()
+
+      if (!res.ok) {
+        setError(data.error ?? 'Erreur lors de la création du compte.')
         return
       }
+
       setSuccess(true)
     } catch {
       setError('Connexion impossible. Vérifiez votre connexion internet.')
@@ -154,6 +182,18 @@ export default function SignupPage() {
 
         <form onSubmit={handleSignup} className="space-y-4">
 
+          {/* Honeypot anti-bot — invisible pour les humains, visible pour les bots */}
+          <div aria-hidden="true" style={{ position: 'absolute', left: '-9999px', top: '-9999px', width: '1px', height: '1px', overflow: 'hidden' }}>
+            <input
+              name="website"
+              type="text"
+              tabIndex={-1}
+              value={honeypot}
+              onChange={(e) => setHoneypot(e.target.value)}
+              autoComplete="off"
+            />
+          </div>
+
           {/* Full name */}
           <div>
             <label htmlFor="fullName" className="block text-sm font-semibold text-slate-700 mb-1.5">
@@ -180,12 +220,20 @@ export default function SignupPage() {
               id="email"
               type="email"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => { if (!isInvite) setEmail(e.target.value) }}
               placeholder="vous@exemple.fr"
               required
+              readOnly={isInvite}
               autoComplete="email"
-              className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-slate-900 placeholder-slate-400 text-[15px] focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400 transition-all duration-200 hover:border-slate-300"
+              className={`w-full border rounded-xl px-4 py-3 text-slate-900 placeholder-slate-400 text-[15px] focus:outline-none transition-all duration-200 ${
+                isInvite
+                  ? 'bg-slate-50 border-slate-200 text-slate-500 cursor-not-allowed'
+                  : 'bg-white border-slate-200 hover:border-slate-300 focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400'
+              }`}
             />
+            {isInvite && (
+              <p className="text-xs text-slate-400 mt-1">Email pré-rempli depuis votre invitation.</p>
+            )}
           </div>
 
           {/* Password */}

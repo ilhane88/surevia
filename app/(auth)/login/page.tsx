@@ -16,6 +16,7 @@ function LoginForm() {
   const [googleLoading, setGoogleLoading] = useState(false)
   const [error, setError]       = useState<string | null>(null)
   const [showPassword, setShowPassword] = useState(false)
+  const [rememberMe, setRememberMe] = useState(true)
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault()
@@ -36,6 +37,8 @@ function LoginForm() {
         }
         return
       }
+      localStorage.setItem('surevia_remember', rememberMe ? '1' : '0')
+      sessionStorage.setItem('surevia_alive', '1')
       window.location.href = '/dashboard'
     } catch {
       setError('Connexion impossible. Vérifiez votre connexion internet.')
@@ -59,7 +62,7 @@ function LoginForm() {
   }
 
   return (
-    <div className="w-full max-w-md">
+    <div className="w-full max-w-md animate-slide-up">
       <div className="bg-white rounded-2xl shadow-xl shadow-slate-200 border border-slate-200/80 p-8">
 
         {/* Header */}
@@ -176,9 +179,29 @@ function LoginForm() {
             </div>
           </div>
 
+          {/* Remember me */}
+          <label className="flex items-center gap-2.5 cursor-pointer select-none group w-fit">
+            <div className="relative flex-shrink-0">
+              <input
+                type="checkbox"
+                checked={rememberMe}
+                onChange={(e) => setRememberMe(e.target.checked)}
+                className="sr-only peer"
+              />
+              <div className="w-4.5 h-4.5 w-[18px] h-[18px] rounded border-2 border-slate-300 peer-checked:border-blue-600 peer-checked:bg-blue-600 group-hover:border-slate-400 transition-all flex items-center justify-center">
+                {rememberMe && (
+                  <svg className="w-2.5 h-2.5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
+                  </svg>
+                )}
+              </div>
+            </div>
+            <span className="text-sm text-slate-600 group-hover:text-slate-900 transition-colors">Se souvenir de moi</span>
+          </label>
+
           {/* Error */}
           {error && (
-            <div role="alert" aria-live="polite" className="flex items-start gap-3 bg-red-50 border border-red-200 rounded-xl p-3.5">
+            <div role="alert" aria-live="polite" className="flex items-start gap-3 bg-red-50 border border-red-200 rounded-xl p-3.5 animate-shake">
               <svg className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
               </svg>
