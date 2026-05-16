@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server'
 import Anthropic from '@anthropic-ai/sdk'
-import { createServerClient } from '@/lib/supabase-server'
+import { createAdminClient, createServerClient } from '@/lib/supabase-server'
 import { rateLimit } from '@/lib/rate-limit'
 import { z } from 'zod'
 
@@ -38,8 +38,19 @@ RÈGLES :
 - Si l'utilisateur a déjà donné de l'argent ou des données, conseille-le sur les démarches (signalement, banque, police)`
 
 export async function POST(req: NextRequest) {
-  const supabase = createServerClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  let user = null
+
+  // Support Bearer token (app Android) et cookies (web)
+  const authHeader = req.headers.get('authorization')
+  if (authHeader?.startsWith('Bearer ')) {
+    const admin = createAdminClient()
+    const { data } = await admin.auth.getUser(authHeader.substring(7))
+    user = data.user
+  } else {
+    const supabase = createServerClient()
+    const { data } = await supabase.auth.getUser()
+    user = data.user
+  }
 
   if (!user) {
     return new Response(JSON.stringify({ error: 'Non autorisé' }), {
