@@ -1,11 +1,14 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { createBrowserClient } from '@/lib/supabase'
 
 export default function UpdatePasswordPage() {
   const router = useRouter()
+  const searchParams = useSearchParams()
+  const fromInvite = searchParams.get('from') === 'invite'
+
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -54,8 +57,12 @@ export default function UpdatePasswordPage() {
         return
       }
 
-      await supabase.auth.signOut()
-      router.push('/login?reset=success')
+      if (fromInvite) {
+        router.push('/dashboard')
+      } else {
+        await supabase.auth.signOut()
+        router.push('/login?reset=success')
+      }
     } catch {
       setError('Connexion impossible. Vérifiez votre connexion internet.')
     } finally {
@@ -78,8 +85,12 @@ export default function UpdatePasswordPage() {
               </svg>
             </div>
           </div>
-          <h1 className="text-2xl font-extrabold text-white tracking-tight">Nouveau mot de passe</h1>
-          <p className="text-slate-400 mt-1.5 text-[14px]">Choisissez un mot de passe sécurisé</p>
+          <h1 className="text-2xl font-extrabold text-white tracking-tight">
+            {fromInvite ? 'Bienvenue sur Surevia !' : 'Nouveau mot de passe'}
+          </h1>
+          <p className="text-slate-400 mt-1.5 text-[14px]">
+            {fromInvite ? 'Choisissez un mot de passe pour accéder à votre compte' : 'Choisissez un mot de passe sécurisé'}
+          </p>
         </div>
 
         <form onSubmit={handleUpdate} className="space-y-4">
@@ -194,6 +205,8 @@ export default function UpdatePasswordPage() {
                 </svg>
                 Mise à jour…
               </>
+            ) : fromInvite ? (
+              'Accéder à mon compte →'
             ) : (
               'Mettre à jour le mot de passe'
             )}

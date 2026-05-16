@@ -205,57 +205,59 @@ export async function sendPaymentConfirmationEmail({
 }
 
 // ============================================================
-// Email 3 : Invitation famille
+// Email 3 : Invitation famille — définir son mot de passe
 // ============================================================
 export async function sendInviteEmail({
   to,
   ownerName,
-  token,
+  memberName,
+  setPasswordUrl,
 }: {
   to: string
   ownerName: string
-  token: string
+  memberName: string
+  setPasswordUrl: string
 }): Promise<void> {
-  const safeOwner = escapeHtml(ownerName)
-  const inviteUrl = `${APP_URL}/invite/${token}`
+  const safeOwner  = escapeHtml(ownerName)
+  const safeMember = escapeHtml(memberName)
 
   const content = `
     <div style="text-align:center;margin-bottom:28px;">
       <div style="display:inline-block;background:#eff6ff;border:2px solid #bfdbfe;border-radius:50%;width:64px;height:64px;line-height:64px;font-size:28px;margin-bottom:16px;">🛡️</div>
-      <h1 style="margin:0 0 8px;color:#0f172a;font-size:24px;font-weight:700;">Vous êtes invité !</h1>
-      <p style="margin:0;color:#64748b;font-size:15px;"><strong>${safeOwner}</strong> vous invite à rejoindre sa famille Surevia.</p>
+      <h1 style="margin:0 0 8px;color:#0f172a;font-size:24px;font-weight:700;">Bienvenue sur Surevia, ${safeMember} !</h1>
+      <p style="margin:0;color:#64748b;font-size:15px;"><strong>${safeOwner}</strong> vous a inscrit pour vous protéger ensemble des arnaques.</p>
     </div>
 
     <p style="color:#334155;font-size:16px;line-height:1.6;margin:0 0 24px;">
-      Surevia est un service de protection anti-arnaque par IA. En rejoignant la famille de ${safeOwner}, vous pourrez analyser les messages et liens suspects depuis votre téléphone, et ${safeOwner} sera alerté si quelque chose est dangereux.
+      Votre compte a été créé automatiquement. Il ne vous reste qu'une étape : choisir votre mot de passe pour accéder à votre espace Surevia.
     </p>
 
     <table cellpadding="0" cellspacing="0" width="100%" style="background:#f8fafc;border-radius:12px;padding:20px;margin-bottom:24px;">
       <tr><td>
         <p style="margin:0 0 12px;color:#0f172a;font-size:15px;font-weight:600;">Ce que vous obtenez gratuitement :</p>
         <ul style="margin:0;padding-left:20px;color:#475569;font-size:14px;line-height:2;">
-          <li>Analyses d'arnaques illimitées par IA</li>
-          <li>Alertes automatiques à ${safeOwner}</li>
+          <li>Analysez vos messages suspects en 3 secondes</li>
+          <li>${safeOwner} est alerté si une arnaque vous cible</li>
           <li>Compte couvert par l'abonnement de ${safeOwner}</li>
         </ul>
       </td></tr>
     </table>
 
     <table cellpadding="0" cellspacing="0" width="100%"><tr><td align="center">
-      <a href="${inviteUrl}" style="display:inline-block;background:#3b82f6;color:#fff;font-size:15px;font-weight:700;padding:14px 32px;border-radius:10px;text-decoration:none;">
-        Rejoindre la famille Surevia →
+      <a href="${setPasswordUrl}" style="display:inline-block;background:#3b82f6;color:#fff;font-size:15px;font-weight:700;padding:14px 32px;border-radius:10px;text-decoration:none;">
+        Définir mon mot de passe →
       </a>
     </td></tr></table>
 
     <p style="text-align:center;color:#94a3b8;font-size:12px;margin-top:20px;">
-      Ce lien est valable 7 jours. Si vous n'êtes pas concerné, ignorez cet email.
+      Ce lien est valable 24 heures. Si vous n'êtes pas concerné, ignorez cet email.
     </p>
   `
 
   await getResend().emails.send({
     from: FROM,
     to,
-    subject: `${ownerName} vous invite à rejoindre Surevia`,
+    subject: `${ownerName} vous a inscrit sur Surevia — définissez votre mot de passe`,
     html: baseLayout(content),
   })
 }

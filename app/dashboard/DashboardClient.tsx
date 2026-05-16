@@ -92,12 +92,12 @@ export default function DashboardClient({ user, profile, analyses, members, just
   const [deletingId, setDeletingId]       = useState<string | null>(null)
 
   // Family state — invitations (comptes liés)
-  const [inviteEmail, setInviteEmail]         = useState('')
+  const [inviteForm, setInviteForm]           = useState({ name: '', email: '', phone: '' })
   const [inviteLoading, setInviteLoading]     = useState(false)
   const [inviteError, setInviteError]         = useState<string | null>(null)
   const [inviteSuccess, setInviteSuccess]     = useState<string | null>(null)
-  const [linkedMembers, setLinkedMembers]     = useState<Array<{ id: string; email: string; full_name: string | null; created_at: string }>>([])
-  const [pendingInvites, setPendingInvites]   = useState<Array<{ id: string; email: string; created_at: string }>>([])
+  const [linkedMembers, setLinkedMembers]     = useState<Array<{ id: string; email: string; full_name: string | null; phone: string | null; created_at: string }>>([])
+  const [removingLinkedId, setRemovingLinkedId] = useState<string | null>(null)
 
   useEffect(() => {
     const plan = profile?.plan
@@ -105,10 +105,7 @@ export default function DashboardClient({ user, profile, analyses, members, just
     fetch('/api/invite')
       .then(r => r.ok ? r.json() : null)
       .then(data => {
-        if (data) {
-          setLinkedMembers(data.linked ?? [])
-          setPendingInvites(data.pending ?? [])
-        }
+        if (data) setLinkedMembers(data.members ?? [])
       })
       .catch(() => {})
   }, [profile?.plan])
@@ -195,7 +192,7 @@ export default function DashboardClient({ user, profile, analyses, members, just
   // ── Invite family member ─────────────────────────────────────────────────────
   async function handleInvite(e: React.FormEvent) {
     e.preventDefault()
-    if (inviteLoading || !inviteEmail.trim()) return
+    if (inviteLoading) return
     setInviteLoading(true)
     setInviteError(null)
     setInviteSuccess(null)
@@ -203,20 +200,29 @@ export default function DashboardClient({ user, profile, analyses, members, just
       const res = await fetch('/api/invite', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: inviteEmail.trim() }),
+        body: JSON.stringify(inviteForm),
       })
       const data = await res.json()
       if (!res.ok) { setInviteError(data.error || 'Erreur lors de l\'envoi.'); return }
-      setInviteSuccess(`Invitation envoyée à ${inviteEmail.trim()} !`)
-      setInviteEmail('')
-      // Rafraîchir la liste des invitations
+      setInviteSuccess(`Invitation envoyée à ${inviteForm.email} !`)
+      setInviteForm({ name: '', email: '', phone: '' })
       fetch('/api/invite').then(r => r.ok ? r.json() : null).then(d => {
-        if (d) { setLinkedMembers(d.linked ?? []); setPendingInvites(d.pending ?? []) }
+        if (d) setLinkedMembers(d.members ?? [])
       }).catch(() => {})
     } catch {
       setInviteError('Connexion impossible. Réessayez.')
     } finally {
       setInviteLoading(false)
+    }
+  }
+
+  async function handleRemoveLinkedMember(id: string) {
+    setRemovingLinkedId(id)
+    try {
+      await fetch(`/api/invite?id=${encodeURIComponent(id)}`, { method: 'DELETE' })
+      setLinkedMembers(prev => prev.filter(m => m.id !== id))
+    } catch { /* silently ignore */ } finally {
+      setRemovingLinkedId(null)
     }
   }
 
@@ -480,35 +486,57 @@ export default function DashboardClient({ user, profile, analyses, members, just
               <div className="mb-6 bg-white rounded-2xl border border-blue-200/60 shadow-sm p-5">
                 <div className="flex items-start gap-3 mb-4">
                   <div className="w-9 h-9 bg-blue-600 rounded-xl flex items-center justify-center flex-shrink-0 shadow-sm shadow-blue-600/20">
-                    <svg className="w-4.5 h-4.5 w-[18px] h-[18px] text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <svg className="w-[18px] h-[18px] text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
                     </svg>
                   </div>
                   <div>
-                    <p className="font-bold text-slate-900 text-sm">Inviter un proche avec son propre compte</p>
-                    <p className="text-slate-500 text-xs mt-0.5">Votre proche pourra faire ses propres scans depuis son téléphone. Vous serez alerté si une arnaque est détectée.</p>
+                    <p className="font-bold text-slate-900 text-sm">Inscrire un proche</p>
+                    <p className="text-slate-500 text-xs mt-0.5">Son compte est créé immédiatement et il reçoit un email pour définir son mot de passe.</p>
                   </div>
                 </div>
 
-                <form onSubmit={handleInvite} className="flex gap-2">
-                  <input
-                    type="email"
-                    value={inviteEmail}
-                    onChange={e => setInviteEmail(e.target.value)}
-                    placeholder="email@exemple.fr"
-                    required
-                    className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-slate-900 placeholder-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400 transition-all"
-                  />
-                  <button
-                    type="submit"
-                    disabled={inviteLoading || !inviteEmail.trim()}
-                    className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-bold px-4 py-2.5 rounded-xl transition-all shadow-sm shadow-blue-600/20 whitespace-nowrap flex items-center gap-1.5"
-                  >
-                    {inviteLoading ? <Spinner className="w-4 h-4" /> : (
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
-                    )}
-                    Inviter
-                  </button>
+                <form onSubmit={handleInvite} className="space-y-3">
+                  <div className="grid sm:grid-cols-2 gap-3">
+                    <input
+                      type="text"
+                      value={inviteForm.name}
+                      onChange={e => setInviteForm(f => ({ ...f, name: e.target.value }))}
+                      placeholder="Prénom et nom *"
+                      required
+                      maxLength={100}
+                      className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-slate-900 placeholder-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400 transition-all"
+                    />
+                    <input
+                      type="tel"
+                      value={inviteForm.phone}
+                      onChange={e => setInviteForm(f => ({ ...f, phone: e.target.value }))}
+                      placeholder="Téléphone *"
+                      required
+                      maxLength={30}
+                      className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-slate-900 placeholder-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400 transition-all"
+                    />
+                  </div>
+                  <div className="flex gap-2">
+                    <input
+                      type="email"
+                      value={inviteForm.email}
+                      onChange={e => setInviteForm(f => ({ ...f, email: e.target.value }))}
+                      placeholder="Email *"
+                      required
+                      className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-slate-900 placeholder-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400 transition-all"
+                    />
+                    <button
+                      type="submit"
+                      disabled={inviteLoading || !inviteForm.name.trim() || !inviteForm.email.trim() || !inviteForm.phone.trim()}
+                      className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-bold px-4 py-2.5 rounded-xl transition-all shadow-sm shadow-blue-600/20 whitespace-nowrap flex items-center gap-1.5"
+                    >
+                      {inviteLoading ? <Spinner className="w-4 h-4" /> : (
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
+                      )}
+                      Inviter
+                    </button>
+                  </div>
                 </form>
 
                 {inviteError && <p className="text-red-600 text-xs mt-2">{inviteError}</p>}
@@ -517,34 +545,26 @@ export default function DashboardClient({ user, profile, analyses, members, just
                 {/* Membres liés actifs */}
                 {linkedMembers.length > 0 && (
                   <div className="mt-4 space-y-2">
-                    <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Membres avec compte</p>
+                    <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Membres inscrits</p>
                     {linkedMembers.map(m => (
                       <div key={m.id} className="flex items-center gap-3 bg-green-50 border border-green-200/60 rounded-xl px-3 py-2.5">
                         <div className="w-7 h-7 bg-gradient-to-br from-green-500 to-emerald-600 rounded-full flex items-center justify-center text-xs font-bold text-white flex-shrink-0">
                           {(m.full_name || m.email).charAt(0).toUpperCase()}
                         </div>
-                        <div className="min-w-0">
+                        <div className="min-w-0 flex-1">
                           <p className="text-sm font-semibold text-slate-900 truncate">{m.full_name || m.email}</p>
-                          {m.full_name && <p className="text-xs text-slate-500 truncate">{m.email}</p>}
+                          <p className="text-xs text-slate-500 truncate">{m.phone ? `${m.phone} · ` : ''}{m.email}</p>
                         </div>
-                        <span className="ml-auto flex items-center gap-1 text-xs text-green-600 font-medium flex-shrink-0">
-                          <span className="w-1.5 h-1.5 bg-green-500 rounded-full" />
-                          Actif
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {/* Invitations en attente */}
-                {pendingInvites.length > 0 && (
-                  <div className="mt-3 space-y-2">
-                    <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">En attente de réponse</p>
-                    {pendingInvites.map(inv => (
-                      <div key={inv.id} className="flex items-center gap-3 bg-amber-50 border border-amber-200/60 rounded-xl px-3 py-2.5">
-                        <svg className="w-4 h-4 text-amber-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                        <p className="text-sm text-slate-700 truncate flex-1">{inv.email}</p>
-                        <span className="text-xs text-amber-600 font-medium flex-shrink-0">En attente</span>
+                        <button
+                          onClick={() => handleRemoveLinkedMember(m.id)}
+                          disabled={removingLinkedId === m.id}
+                          aria-label={`Retirer ${m.full_name || m.email}`}
+                          className="text-slate-400 hover:text-red-500 transition-colors p-1.5 rounded-lg hover:bg-red-50 disabled:opacity-40 flex-shrink-0"
+                        >
+                          {removingLinkedId === m.id ? <Spinner className="w-4 h-4" /> : (
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                          )}
+                        </button>
                       </div>
                     ))}
                   </div>
