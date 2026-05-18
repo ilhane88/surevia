@@ -134,13 +134,17 @@ export async function POST(req: NextRequest) {
       { onConflict: 'id' }
     )
 
-    // Envoyer l'email d'invitation avec le lien de mot de passe
-    await sendInviteEmail({
-      to: email,
-      ownerName: profile?.full_name ?? profile?.email ?? 'Un proche',
-      memberName: name,
-      setPasswordUrl: linkData.properties.action_link,
-    })
+    // Envoyer l'email d'invitation
+    try {
+      await sendInviteEmail({
+        to: email,
+        ownerName: profile?.full_name ?? profile?.email ?? 'Un proche',
+        memberName: name,
+        setPasswordUrl: linkData.properties.action_link,
+      })
+    } catch (emailErr) {
+      console.error('[Invite sendEmail]', emailErr instanceof Error ? emailErr.message : emailErr)
+    }
 
     return NextResponse.json({ ok: true })
   } catch (err) {

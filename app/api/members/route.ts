@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { randomBytes } from 'crypto'
 import { z } from 'zod'
 import { createServerClient, createAdminClient } from '@/lib/supabase-server'
 import { sendInviteEmail } from '@/lib/email'
@@ -148,19 +147,26 @@ export async function POST(req: NextRequest) {
       .eq('id', user.id)
       .single()
 
-    const token = randomBytes(32).toString('hex')
-    await admin.from('family_invitations').insert({
-      owner_id: user.id,
-      email: email.toLowerCase(),
-      token,
-      status: 'pending',
+    const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://surevia.fr'
+    const redirectTo = `${APP_URL}/auth/callback?next=${encodeURIComponent('/update-password?from=invite')}`
+    const { data: linkData } = await admin.auth.admin.generateLink({
+      type: 'magiclink',
+      email,
+      options: { redirectTo },
     })
 
-    await sendInviteEmail({
-      to: email,
-      ownerName: ownerProfile?.full_name ?? ownerProfile?.email ?? 'Votre proche',
-      token,
-    })
+    if (linkData?.properties?.action_link) {
+      try {
+        await sendInviteEmail({
+          to: email,
+          ownerName: ownerProfile?.full_name ?? ownerProfile?.email ?? 'Votre proche',
+          memberName: name,
+          setPasswordUrl: linkData.properties.action_link,
+        })
+      } catch (emailErr) {
+        console.error('[Members sendEmail]', emailErr instanceof Error ? emailErr.message : emailErr)
+      }
+    }
   } catch (e) {
     console.error('[Members POST] invite error:', e instanceof Error ? e.message : e)
   }
