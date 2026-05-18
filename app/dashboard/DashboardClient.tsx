@@ -1,12 +1,37 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { createBrowserClient } from '@/lib/supabase'
 import type { Profile, Analysis, ProtectedMember } from '@/lib/supabase'
 import type { User } from '@supabase/supabase-js'
 import clsx from 'clsx'
+
+function CountUp({ target, suffix = '' }: { target: number; suffix?: string }) {
+  const [display, setDisplay] = useState(0)
+  const elRef = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    const el = elRef.current
+    if (!el) return
+    const obs = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return
+      obs.disconnect()
+      const start = Date.now()
+      const dur = 900
+      const tick = () => {
+        const t = Math.min((Date.now() - start) / dur, 1)
+        const eased = 1 - Math.pow(1 - t, 3)
+        setDisplay(Math.round(target * eased))
+        if (t < 1) requestAnimationFrame(tick)
+      }
+      requestAnimationFrame(tick)
+    }, { threshold: 0.5 })
+    obs.observe(el)
+    return () => obs.disconnect()
+  }, [target])
+  return <span ref={elRef}>{display}{suffix}</span>
+}
 
 interface Props {
   user: User
@@ -38,6 +63,17 @@ const Spinner = ({ className }: { className?: string }) => (
 export default function DashboardClient({ user, profile, analyses, members, justSubscribed }: Props) {
   const router  = useRouter()
   const [activeTab, setActiveTab] = useState<HomeTab>('overview')
+
+  useEffect(() => {
+    const els = document.querySelectorAll('.reveal')
+    if (!els.length) return
+    const obs = new IntersectionObserver(
+      (entries) => entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('visible'); obs.unobserve(e.target) } }),
+      { threshold: 0.1 }
+    )
+    els.forEach(el => obs.observe(el))
+    return () => obs.disconnect()
+  }, [activeTab])
   const [notification, setNotification] = useState<{ type: 'success' | 'error'; message: string } | null>(
     justSubscribed ? { type: 'success', message: 'Abonnement activé ! Bienvenue dans Surevia.' } : null
   )
@@ -48,12 +84,31 @@ export default function DashboardClient({ user, profile, analyses, members, just
   const [scanResult, setScanResult]     = useState<AnalysisResult | null>(null)
   const [scanError, setScanError]       = useState<string | null>(null)
 
-  // Family state
+  // Family state — contacts
   const [showAddModal, setShowAddModal]   = useState(false)
   const [addForm, setAddForm]             = useState({ name: '', relation: '', phone: '', email: '' })
   const [addError, setAddError]           = useState<string | null>(null)
   const [addLoading, setAddLoading]       = useState(false)
   const [deletingId, setDeletingId]       = useState<string | null>(null)
+
+  // Family state — invitations (comptes liés)
+  const [inviteForm, setInviteForm]           = useState({ name: '', email: '', phone: '' })
+  const [inviteLoading, setInviteLoading]     = useState(false)
+  const [inviteError, setInviteError]         = useState<string | null>(null)
+  const [inviteSuccess, setInviteSuccess]     = useState<string | null>(null)
+  const [linkedMembers, setLinkedMembers]     = useState<Array<{ id: string; email: string; full_name: string | null; phone: string | null; created_at: string }>>([])
+  const [removingLinkedId, setRemovingLinkedId] = useState<string | null>(null)
+
+  useEffect(() => {
+    const plan = profile?.plan
+    if (plan !== 'famille' && plan !== 'famille_plus') return
+    fetch('/api/invite')
+      .then(r => r.ok ? r.json() : null)
+      .then(data => {
+        if (data) setLinkedMembers(data.members ?? [])
+      })
+      .catch(() => {})
+  }, [profile?.plan])
 
   const plan          = profile?.plan || 'free'
   const displayName   = profile?.full_name || user.email?.split('@')[0] || 'Utilisateur'
@@ -131,6 +186,43 @@ export default function DashboardClient({ user, profile, analyses, members, just
       router.refresh()
     } catch { /* silently ignore */ } finally {
       setDeletingId(null)
+    }
+  }
+
+  // ── Invite family member ─────────────────────────────────────────────────────
+  async function handleInvite(e: React.FormEvent) {
+    e.preventDefault()
+    if (inviteLoading) return
+    setInviteLoading(true)
+    setInviteError(null)
+    setInviteSuccess(null)
+    try {
+      const res = await fetch('/api/invite', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(inviteForm),
+      })
+      const data = await res.json()
+      if (!res.ok) { setInviteError(data.error || 'Erreur lors de l\'envoi.'); return }
+      setInviteSuccess(`Invitation envoyée à ${inviteForm.email} !`)
+      setInviteForm({ name: '', email: '', phone: '' })
+      fetch('/api/invite').then(r => r.ok ? r.json() : null).then(d => {
+        if (d) setLinkedMembers(d.members ?? [])
+      }).catch(() => {})
+    } catch {
+      setInviteError('Connexion impossible. Réessayez.')
+    } finally {
+      setInviteLoading(false)
+    }
+  }
+
+  async function handleRemoveLinkedMember(id: string) {
+    setRemovingLinkedId(id)
+    try {
+      await fetch(`/api/invite?id=${encodeURIComponent(id)}`, { method: 'DELETE' })
+      setLinkedMembers(prev => prev.filter(m => m.id !== id))
+    } catch { /* silently ignore */ } finally {
+      setRemovingLinkedId(null)
     }
   }
 
@@ -247,12 +339,12 @@ export default function DashboardClient({ user, profile, analyses, members, just
           {/* Stats row */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             {[
-              { label: 'Total analyses',   value: totalAnalyses, sub: 'ce mois',    icon: 'M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z', border: 'border-l-blue-500',   icon_bg: 'bg-blue-50 text-blue-600',   value_color: 'text-slate-900' },
-              { label: 'Arnaques bloquées', value: arnaques,     sub: 'détectées',  icon: 'M20.618 5.984A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016zM9 10l6 6m0-6l-6 6', border: 'border-l-red-500',    icon_bg: 'bg-red-50 text-red-600',     value_color: 'text-red-600' },
-              { label: 'Messages sûrs',    value: legitimes,    sub: 'confirmés',  icon: 'M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z', border: 'border-l-green-500',  icon_bg: 'bg-green-50 text-green-600', value_color: 'text-green-600' },
-              { label: 'Précision IA',     value: `${accuracy}%`, sub: 'de fiabilité', icon: 'M9.75 3.104v5.714a2.25 2.25 0 01-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 014.5 0m0 0v5.714c0 .597.237 1.17.659 1.591L19.8 15.3M14.25 3.104c.251.023.501.05.75.082M19.8 15.3l-1.57.393A9.065 9.065 0 0112 15a9.065 9.065 0 00-6.23-.693L5 14.5m14.8.8l1.402 1.402c1.232 1.232.65 3.318-1.067 3.611A48.309 48.309 0 0112 21c-2.773 0-5.491-.235-8.135-.687-1.718-.293-2.3-2.379-1.067-3.61L5 14.5', border: 'border-l-purple-500', icon_bg: 'bg-purple-50 text-purple-600', value_color: 'text-purple-600' },
-            ].map((stat) => (
-              <div key={stat.label} className={clsx('bg-white rounded-xl p-4 border border-slate-200 border-l-[3px] shadow-sm hover:shadow-md transition-shadow', stat.border)}>
+              { label: 'Total analyses',   numeric: totalAnalyses, suffix: '',  sub: 'ce mois',       icon: 'M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z', border: 'border-l-blue-500',   icon_bg: 'bg-blue-50 text-blue-600',   value_color: 'text-slate-900' },
+              { label: 'Arnaques bloquées', numeric: arnaques,      suffix: '',  sub: 'détectées',     icon: 'M20.618 5.984A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016zM9 10l6 6m0-6l-6 6', border: 'border-l-red-500',    icon_bg: 'bg-red-50 text-red-600',     value_color: 'text-red-600' },
+              { label: 'Messages sûrs',    numeric: legitimes,      suffix: '',  sub: 'confirmés',     icon: 'M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z', border: 'border-l-green-500',  icon_bg: 'bg-green-50 text-green-600', value_color: 'text-green-600' },
+              { label: 'Précision IA',     numeric: accuracy,       suffix: '%', sub: 'de fiabilité',  icon: 'M9.75 3.104v5.714a2.25 2.25 0 01-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 014.5 0m0 0v5.714c0 .597.237 1.17.659 1.591L19.8 15.3M14.25 3.104c.251.023.501.05.75.082M19.8 15.3l-1.57.393A9.065 9.065 0 0112 15a9.065 9.065 0 00-6.23-.693L5 14.5m14.8.8l1.402 1.402c1.232 1.232.65 3.318-1.067 3.611A48.309 48.309 0 0112 21c-2.773 0-5.491-.235-8.135-.687-1.718-.293-2.3-2.379-1.067-3.61L5 14.5', border: 'border-l-purple-500', icon_bg: 'bg-purple-50 text-purple-600', value_color: 'text-purple-600' },
+            ].map((stat, idx) => (
+              <div key={stat.label} className={clsx('bg-white rounded-xl p-4 border border-slate-200 border-l-[3px] shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 reveal', stat.border)} style={{ transitionDelay: `${idx * 70}ms` }}>
                 <div className="flex items-center justify-between mb-3">
                   <span className="text-xs text-slate-500 font-semibold truncate">{stat.label}</span>
                   <div className={clsx('w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0', stat.icon_bg)}>
@@ -261,7 +353,9 @@ export default function DashboardClient({ user, profile, analyses, members, just
                     </svg>
                   </div>
                 </div>
-                <div className={clsx('text-2xl font-extrabold tabular-nums tracking-tight', stat.value_color)}>{stat.value}</div>
+                <div className={clsx('text-2xl font-extrabold tabular-nums tracking-tight', stat.value_color)}>
+                  <CountUp target={stat.numeric} suffix={stat.suffix} />
+                </div>
                 <p className="text-xs text-slate-400 mt-0.5">{stat.sub}</p>
               </div>
             ))}
@@ -346,7 +440,7 @@ export default function DashboardClient({ user, profile, analyses, members, just
                   </Link>
                 </div>
                 {analyses.length === 0 ? (
-                  <div className="px-5 py-10 text-center">
+                  <div className="px-5 py-10 text-center animate-slide-up">
                     <div className="w-10 h-10 bg-slate-50 rounded-xl flex items-center justify-center mx-auto mb-3">
                       <svg className="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" /></svg>
                     </div>
@@ -357,8 +451,8 @@ export default function DashboardClient({ user, profile, analyses, members, just
                   </div>
                 ) : (
                   <div className="divide-y divide-slate-100">
-                    {analyses.slice(0, 5).map((analysis) => (
-                      <RecentAnalysisRow key={analysis.id} analysis={analysis} />
+                    {analyses.slice(0, 5).map((analysis, idx) => (
+                      <RecentAnalysisRow key={analysis.id} analysis={analysis} index={idx} />
                     ))}
                   </div>
                 )}
@@ -388,27 +482,115 @@ export default function DashboardClient({ user, profile, analyses, members, just
             </div>
           ) : (
             <>
-              <div className="flex items-center justify-between mb-5">
+              {/* ── Section : Inviter un proche (compte lié) ── */}
+              <div className="mb-6 bg-white rounded-2xl border border-blue-200/60 shadow-sm p-5">
+                <div className="flex items-start gap-3 mb-4">
+                  <div className="w-9 h-9 bg-blue-600 rounded-xl flex items-center justify-center flex-shrink-0 shadow-sm shadow-blue-600/20">
+                    <svg className="w-[18px] h-[18px] text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
+                    </svg>
+                  </div>
+                  <div>
+                    <p className="font-bold text-slate-900 text-sm">Inscrire un proche</p>
+                    <p className="text-slate-500 text-xs mt-0.5">Son compte est créé immédiatement et il reçoit un email pour définir son mot de passe.</p>
+                  </div>
+                </div>
+
+                <form onSubmit={handleInvite} className="space-y-3">
+                  <div className="grid sm:grid-cols-2 gap-3">
+                    <input
+                      type="text"
+                      value={inviteForm.name}
+                      onChange={e => setInviteForm(f => ({ ...f, name: e.target.value }))}
+                      placeholder="Prénom et nom *"
+                      required
+                      maxLength={100}
+                      className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-slate-900 placeholder-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400 transition-all"
+                    />
+                    <input
+                      type="tel"
+                      value={inviteForm.phone}
+                      onChange={e => setInviteForm(f => ({ ...f, phone: e.target.value }))}
+                      placeholder="Téléphone *"
+                      required
+                      maxLength={30}
+                      className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-slate-900 placeholder-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400 transition-all"
+                    />
+                  </div>
+                  <div className="flex gap-2">
+                    <input
+                      type="email"
+                      value={inviteForm.email}
+                      onChange={e => setInviteForm(f => ({ ...f, email: e.target.value }))}
+                      placeholder="Email *"
+                      required
+                      className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-slate-900 placeholder-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400 transition-all"
+                    />
+                    <button
+                      type="submit"
+                      disabled={inviteLoading || !inviteForm.name.trim() || !inviteForm.email.trim() || !inviteForm.phone.trim()}
+                      className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-bold px-4 py-2.5 rounded-xl transition-all shadow-sm shadow-blue-600/20 whitespace-nowrap flex items-center gap-1.5"
+                    >
+                      {inviteLoading ? <Spinner className="w-4 h-4" /> : (
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
+                      )}
+                      Inviter
+                    </button>
+                  </div>
+                </form>
+
+                {inviteError && <p className="text-red-600 text-xs mt-2">{inviteError}</p>}
+                {inviteSuccess && <p className="text-green-600 text-xs mt-2 font-medium">{inviteSuccess}</p>}
+
+                {/* Membres liés actifs */}
+                {linkedMembers.length > 0 && (
+                  <div className="mt-4 space-y-2">
+                    <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Membres inscrits</p>
+                    {linkedMembers.map(m => (
+                      <div key={m.id} className="flex items-center gap-3 bg-green-50 border border-green-200/60 rounded-xl px-3 py-2.5">
+                        <div className="w-7 h-7 bg-gradient-to-br from-green-500 to-emerald-600 rounded-full flex items-center justify-center text-xs font-bold text-white flex-shrink-0">
+                          {(m.full_name || m.email).charAt(0).toUpperCase()}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-semibold text-slate-900 truncate">{m.full_name || m.email}</p>
+                          <p className="text-xs text-slate-500 truncate">{m.phone ? `${m.phone} · ` : ''}{m.email}</p>
+                        </div>
+                        <button
+                          onClick={() => handleRemoveLinkedMember(m.id)}
+                          disabled={removingLinkedId === m.id}
+                          aria-label={`Retirer ${m.full_name || m.email}`}
+                          className="text-slate-400 hover:text-red-500 transition-colors p-1.5 rounded-lg hover:bg-red-50 disabled:opacity-40 flex-shrink-0"
+                        >
+                          {removingLinkedId === m.id ? <Spinner className="w-4 h-4" /> : (
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                          )}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* ── Section : Contacts (membres sans compte) ── */}
+              <div className="flex items-center justify-between mb-4">
                 <div>
-                  <h2 className="font-bold text-slate-900 text-base">Proches protégés</h2>
-                  <p className="text-slate-500 text-sm mt-0.5">{members.length}/{maxMembers} proche{members.length !== 1 ? 's' : ''}</p>
+                  <p className="font-bold text-slate-900 text-sm">Contacts protégés</p>
+                  <p className="text-slate-500 text-xs mt-0.5">Vous scannez pour eux · {members.length}/{maxMembers}</p>
                 </div>
                 <button
                   onClick={() => { setAddError(null); setShowAddModal(true) }}
                   disabled={!canAddMember}
-                  className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-bold px-4 py-2.5 rounded-xl transition-all shadow-md shadow-blue-600/20 active:scale-[0.97]"
+                  className="flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 disabled:opacity-50 disabled:cursor-not-allowed text-slate-700 text-xs font-bold px-3 py-2 rounded-xl transition-all"
                 >
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" /></svg>
-                  Ajouter un proche
+                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" /></svg>
+                  Ajouter
                 </button>
               </div>
+
               {members.length === 0 ? (
-                <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-12 text-center">
-                  <div className="w-12 h-12 bg-blue-50 rounded-xl flex items-center justify-center mx-auto mb-3">
-                    <svg className="w-6 h-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z" /></svg>
-                  </div>
-                  <p className="text-slate-600 font-semibold text-sm">Aucun proche ajouté</p>
-                  <p className="text-slate-400 text-xs mt-1">Cliquez sur "Ajouter un proche" pour commencer.</p>
+                <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-8 text-center">
+                  <p className="text-slate-600 font-semibold text-sm">Aucun contact ajouté</p>
+                  <p className="text-slate-400 text-xs mt-1">Pour les proches sans smartphone, ajoutez-les ici et scannez pour eux.</p>
                 </div>
               ) : (
                 <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -569,7 +751,7 @@ export default function DashboardClient({ user, profile, analyses, members, just
       {showAddModal && (
         <div role="dialog" aria-modal="true" aria-labelledby="modal-title" className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={() => setShowAddModal(false)} aria-hidden="true" />
-          <div className="relative bg-white border border-slate-200 rounded-2xl p-7 w-full max-w-md shadow-2xl">
+          <div className="relative bg-white border border-slate-200 rounded-2xl p-7 w-full max-w-md shadow-2xl animate-bounce-in-up">
             <div className="flex items-start justify-between mb-6">
               <div>
                 <h3 id="modal-title" className="text-lg font-bold text-slate-900">Ajouter un proche</h3>
@@ -664,7 +846,7 @@ function QuickResultCard({ result, onReset }: { result: AnalysisResult; onReset:
 }
 
 // ── Recent analysis row ───────────────────────────────────────────────────────
-function RecentAnalysisRow({ analysis }: { analysis: Analysis }) {
+function RecentAnalysisRow({ analysis, index = 0 }: { analysis: Analysis; index?: number }) {
   const typeLabels: Record<string, string> = { text: 'Texte', url: 'Lien', sms: 'SMS', email: 'Email' }
   const vcfg = {
     ARNAQUE:  { badge: 'bg-red-50 text-red-700 border-red-200',    dot: 'bg-red-500',    score: 'text-red-600' },
@@ -673,7 +855,7 @@ function RecentAnalysisRow({ analysis }: { analysis: Analysis }) {
   }[analysis.verdict] ?? { badge: 'bg-slate-50 text-slate-600 border-slate-200', dot: 'bg-slate-400', score: 'text-slate-600' }
 
   return (
-    <div className="px-5 py-3.5 flex items-center gap-4 hover:bg-slate-50 transition-colors">
+    <div className="px-5 py-3.5 flex items-center gap-4 hover:bg-slate-50 transition-colors animate-slide-in-right" style={{ animationDelay: `${index * 60}ms` }}>
       <div className={clsx('w-1.5 h-1.5 rounded-full flex-shrink-0 mt-0.5', vcfg.dot)} aria-hidden="true" />
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 mb-0.5">

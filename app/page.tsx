@@ -36,13 +36,6 @@ const Info         = Ico('M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836
 const ChevronDown  = Ico('M19 9l-7 7-7-7')
 const LogOut       = Ico('M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1')
 
-function Star({ className }: { className?: string }) {
-  return (
-    <svg className={className} fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
-      <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-    </svg>
-  )
-}
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 interface AnalysisResult {
@@ -416,7 +409,7 @@ function AnalyzerSection() {
     const circumference = 2 * Math.PI * 28
     const dash = circumference * (result.score / 100)
     return (
-      <div className="bg-white/[0.03] border border-white/[0.08] rounded-2xl p-6 sm:p-8">
+      <div className="bg-white/[0.03] border border-white/[0.08] rounded-2xl p-6 sm:p-8 animate-bounce-in-up">
         <div className="flex items-start gap-5 mb-6">
           <div className="relative flex-shrink-0 w-20 h-20">
             <svg className="w-full h-full -rotate-90" viewBox="0 0 64 64" aria-hidden="true">
@@ -444,11 +437,14 @@ function AnalyzerSection() {
           <div className="space-y-2 mb-5">
             <p className="text-xs font-bold text-slate-600 uppercase tracking-widest">Signaux détectés</p>
             {result.signaux.map((s, i) => (
-              <div key={i} className={`flex items-center gap-2.5 px-3.5 py-2 rounded-xl text-sm font-medium ${
-                s.type === 'danger'  ? 'bg-red-500/[0.08] text-red-300 border border-red-500/15' :
-                s.type === 'warning' ? 'bg-amber-500/[0.08] text-amber-300 border border-amber-500/15' :
-                'bg-green-500/[0.08] text-green-300 border border-green-500/15'
-              }`}>
+              <div key={i}
+                className={`flex items-center gap-2.5 px-3.5 py-2 rounded-xl text-sm font-medium animate-slide-in-right ${
+                  s.type === 'danger'  ? 'bg-red-500/[0.08] text-red-300 border border-red-500/15' :
+                  s.type === 'warning' ? 'bg-amber-500/[0.08] text-amber-300 border border-amber-500/15' :
+                  'bg-green-500/[0.08] text-green-300 border border-green-500/15'
+                }`}
+                style={{ animationDelay: `${i * 50}ms` }}
+              >
                 <span className={`w-2 h-2 rounded-full flex-shrink-0 ${s.type === 'danger' ? 'bg-red-500' : s.type === 'warning' ? 'bg-amber-500' : 'bg-green-500'}`} aria-hidden="true" />
                 {s.texte}
               </div>
@@ -553,14 +549,27 @@ function AnalyzerSection() {
 export default function HomePage() {
   const [mobileOpen, setMobileOpen]       = useState(false)
   const [billingAnnual, setBillingAnnual]  = useState(false)
-  const [count, setCount]                 = useState(47_219)
   const [user, setUser]                   = useState<User | null>(null)
   const [dropdownOpen, setDropdownOpen]   = useState(false)
+  const [navScrolled, setNavScrolled]     = useState(false)
   const dropdownRef                       = useRef<HTMLDivElement>(null)
 
+
   useEffect(() => {
-    const id = setInterval(() => setCount(c => c + Math.floor(Math.random() * 3 + 1)), 4200)
-    return () => clearInterval(id)
+    const onScroll = () => setNavScrolled(window.scrollY > 30)
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+
+  useEffect(() => {
+    const els = document.querySelectorAll('.reveal')
+    if (!els.length) return
+    const obs = new IntersectionObserver(
+      (entries) => entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('visible'); obs.unobserve(e.target) } }),
+      { threshold: 0.1 }
+    )
+    els.forEach(el => obs.observe(el))
+    return () => obs.disconnect()
   }, [])
 
   useEffect(() => {
@@ -593,8 +602,8 @@ export default function HomePage() {
 
       {/* ── Navbar ──────────────────────────────────────────────────────────── */}
       <nav
-        className="fixed top-0 w-full z-50 border-b border-white/[0.05]"
-        style={{ background: 'rgba(8,13,23,0.85)', backdropFilter: 'blur(20px)' }}
+        className={`fixed top-0 w-full z-50 border-b transition-all duration-150 ${navScrolled ? 'border-white/[0.09] shadow-2xl shadow-black/40' : 'border-white/[0.05]'}`}
+        style={{ background: navScrolled ? 'rgba(8,13,23,0.97)' : 'rgba(8,13,23,0.85)', backdropFilter: 'blur(20px)' }}
         aria-label="Navigation principale"
       >
         <div className="max-w-6xl mx-auto px-5 sm:px-8">
@@ -613,7 +622,7 @@ export default function HomePage() {
                 ['#pricing', 'Tarifs'],
               ].map(([href, label]) => (
                 <a key={href} href={href}
-                  className="text-slate-400 hover:text-white text-sm font-medium px-3.5 py-2 rounded-lg hover:bg-white/[0.06] transition-all duration-150">
+                  className="nav-underline text-slate-400 hover:text-white text-sm font-medium px-3.5 py-2 rounded-lg hover:bg-white/[0.06] transition-all duration-150">
                   {label}
                 </a>
               ))}
@@ -638,7 +647,7 @@ export default function HomePage() {
                   </button>
 
                   {dropdownOpen && (
-                    <div className="absolute right-0 top-full mt-2 w-60 rounded-2xl border border-white/[0.08] overflow-hidden z-50 shadow-2xl shadow-black/50"
+                    <div className="absolute right-0 top-full mt-2 w-60 rounded-2xl border border-white/[0.08] overflow-hidden z-50 shadow-2xl shadow-black/50 animate-bounce-in-up"
                       style={{ background: 'rgba(10,15,28,0.98)', backdropFilter: 'blur(20px)' }}
                     >
                       {/* User info */}
@@ -711,7 +720,7 @@ export default function HomePage() {
                     Connexion
                   </Link>
                   <Link href="/signup"
-                    className="bg-blue-600 hover:bg-blue-500 text-white text-sm font-bold px-5 py-2.5 rounded-xl transition-all shadow-lg shadow-blue-600/20 active:scale-[0.97]">
+                    className="bg-blue-600 hover:bg-blue-500 hover:-translate-y-0.5 text-white text-sm font-bold px-5 py-2.5 rounded-xl transition-all duration-200 shadow-lg shadow-blue-600/20 hover:shadow-blue-600/35 active:scale-[0.97]">
                     Essai gratuit
                   </Link>
                 </>
@@ -806,7 +815,7 @@ export default function HomePage() {
             {/* Left */}
             <div className="order-2 lg:order-1">
               {/* Badge */}
-              <div className="inline-flex items-center gap-2 bg-blue-500/10 border border-blue-500/20 rounded-full px-4 py-1.5 mb-8">
+              <div className="inline-flex items-center gap-2 bg-blue-500/10 border border-blue-500/20 rounded-full px-4 py-1.5 mb-8 animate-word-reveal" style={{ animationDelay: '0ms', animationFillMode: 'both' }}>
                 <span className="relative flex h-2 w-2 flex-shrink-0">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75" aria-hidden="true" />
                   <span className="relative inline-flex rounded-full h-2 w-2 bg-blue-400" />
@@ -817,52 +826,50 @@ export default function HomePage() {
               {/* Headline */}
               <h1 className="font-black text-white leading-[1.05] tracking-tight mb-6"
                 style={{ fontSize: 'clamp(38px, 5.5vw, 68px)' }}>
-                Stoppez les arnaques{' '}
-                <span className="text-gradient">avant qu'il soit</span>
-                {' '}trop tard
+                {['Stoppez', 'les', 'arnaques'].map((word, i) => (
+                  <span key={word} className="inline-block animate-word-reveal" style={{ animationDelay: `${80 + i * 80}ms`, animationFillMode: 'both' }}>
+                    {word}{' '}
+                  </span>
+                ))}
+                <span className="text-gradient inline-block animate-word-reveal" style={{ animationDelay: '320ms', animationFillMode: 'both' }}>
+                  avant qu'il soit
+                </span>
+                {[' trop', ' tard'].map((word, i) => (
+                  <span key={word} className="inline-block animate-word-reveal" style={{ animationDelay: `${480 + i * 80}ms`, animationFillMode: 'both' }}>
+                    {word}
+                  </span>
+                ))}
               </h1>
 
-              <p className="text-slate-400 text-lg leading-relaxed mb-10 max-w-lg">
+              <p className="text-slate-400 text-lg leading-relaxed mb-10 max-w-lg animate-word-reveal" style={{ animationDelay: '640ms', animationFillMode: 'both' }}>
                 SMS frauduleux, faux conseiller bancaire, email de phishing. Surevia analyse le contenu en 3 secondes et alerte votre famille en temps réel.
               </p>
 
               {/* CTAs */}
-              <div className="flex flex-col sm:flex-row gap-3 mb-10">
-                <Link href="/signup" className="btn-primary text-base px-8 py-4">
+              <div className="flex flex-col sm:flex-row gap-3 mb-10 animate-word-reveal" style={{ animationDelay: '760ms', animationFillMode: 'both' }}>
+                <Link href="/signup" className="btn-primary text-base px-8 py-4 hover:-translate-y-0.5 hover:shadow-blue-600/40">
                   Protéger ma famille
                   <Arrow className="w-4 h-4" />
                 </Link>
-                <a href="#analyser" className="btn-secondary text-base px-8 py-4">
+                <a href="#analyser" className="btn-secondary text-base px-8 py-4 hover:-translate-y-0.5">
                   <Shield className="w-4 h-4 text-blue-400" />
                   Essayer gratuitement
                 </a>
               </div>
 
-              {/* Social proof */}
-              <div className="flex items-center gap-5">
-                <div className="flex -space-x-2.5" aria-hidden="true">
-                  {[
-                    'from-violet-600 to-indigo-600',
-                    'from-blue-600 to-cyan-600',
-                    'from-emerald-600 to-teal-600',
-                    'from-rose-600 to-pink-600',
-                    'from-amber-600 to-orange-600',
-                  ].map((g, i) => (
-                    <div key={i}
-                      className={`w-9 h-9 rounded-full bg-gradient-to-br ${g} border-2 flex items-center justify-center text-[10px] font-black text-white`}
-                      style={{ borderColor: '#080d17' }}>
-                      {['ML', 'TB', 'IR', 'JD', 'SB'][i]}
-                    </div>
-                  ))}
+              {/* Trust badges */}
+              <div className="flex flex-wrap items-center gap-4 animate-word-reveal" style={{ animationDelay: '860ms', animationFillMode: 'both' }}>
+                <div className="flex items-center gap-2 text-slate-400 text-sm">
+                  <svg className="w-4 h-4 text-green-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" /></svg>
+                  RGPD conforme
                 </div>
-                <div>
-                  <div className="flex items-center gap-1.5" aria-label="Note 4.9 sur 5">
-                    {[1,2,3,4,5].map(s => <Star key={s} className="w-3.5 h-3.5 text-amber-400" />)}
-                    <span className="text-white font-bold text-sm ml-1">4,9/5</span>
-                  </div>
-                  <p className="text-slate-500 text-sm mt-0.5">
-                    <span className="text-white font-semibold tabular-nums">{count.toLocaleString('fr-FR')}</span> analyses ce mois-ci
-                  </p>
+                <div className="flex items-center gap-2 text-slate-400 text-sm">
+                  <svg className="w-4 h-4 text-blue-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>
+                  Données en Europe
+                </div>
+                <div className="flex items-center gap-2 text-slate-400 text-sm">
+                  <svg className="w-4 h-4 text-purple-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
+                  Résultat en 3 secondes
                 </div>
               </div>
             </div>
@@ -880,12 +887,12 @@ export default function HomePage() {
         <div className="max-w-4xl mx-auto px-5 py-8">
           <dl className="grid grid-cols-2 sm:grid-cols-4 gap-6 text-center">
             {[
-              { value: '98 %',  label: 'Précision',       sub: 'sur cas réels' },
-              { value: '< 3 s', label: 'Temps d\'analyse', sub: 'par requête' },
-              { value: '0',     label: 'Donnée stockée',  sub: 'RGPD strict' },
-              { value: '24/7',  label: 'Protection',      sub: 'toute l\'année' },
-            ].map(s => (
-              <div key={s.label}>
+              { value: 'IA',     label: 'Analyse avancée',   sub: 'dernière génération' },
+              { value: '< 3 s',  label: 'Temps d\'analyse', sub: 'par requête' },
+              { value: '0',      label: 'Donnée stockée',   sub: 'RGPD strict' },
+              { value: '24/7',   label: 'Protection',       sub: 'toute l\'année' },
+            ].map((s, i) => (
+              <div key={s.label} className={`reveal reveal-delay-${i + 1}`}>
                 <dt className="text-3xl font-black text-white tracking-tight tabular-nums">{s.value}</dt>
                 <dd className="text-slate-400 text-xs font-semibold mt-1">{s.label}</dd>
                 <dd className="text-slate-600 text-[11px] mt-0.5">{s.sub}</dd>
@@ -897,7 +904,7 @@ export default function HomePage() {
 
       {/* ── Free Analyzer ───────────────────────────────────────────────────── */}
       <section className="py-24 px-5 sm:px-8" aria-labelledby="analyzer-title">
-        <div className="max-w-2xl mx-auto">
+        <div className="max-w-2xl mx-auto reveal">
           <div className="text-center mb-10">
             <span className="section-badge mb-5">
               <span className="dot-live" aria-hidden="true" />
@@ -935,8 +942,8 @@ export default function HomePage() {
               { value: '500M€',   label: 'perdus en 2023',                color: 'text-red-400',    bg: 'bg-red-500/[0.06] border-red-500/10' },
               { value: '+47 %',   label: 'de tentatives en 1 an',         color: 'text-amber-400',  bg: 'bg-amber-500/[0.06] border-amber-500/10' },
               { value: '65 ans+', label: 'principale cible des arnaques', color: 'text-orange-400', bg: 'bg-orange-500/[0.06] border-orange-500/10' },
-            ].map(s => (
-              <div key={s.label} className={`text-center rounded-2xl p-5 sm:p-8 border ${s.bg}`}>
+            ].map((s, i) => (
+              <div key={s.label} className={`text-center rounded-2xl p-5 sm:p-8 border reveal reveal-delay-${i + 1} ${s.bg}`}>
                 <p className={`text-2xl sm:text-4xl font-black tracking-tight ${s.color}`}>{s.value}</p>
                 <p className="text-slate-400 text-xs sm:text-sm mt-2 leading-snug">{s.label}</p>
               </div>
@@ -966,9 +973,9 @@ export default function HomePage() {
                 title: 'Résultat en 3 s',
                 desc: 'Disponible 24h/24, 7j/7. Score précis 0–100.',
               },
-            ].map(f => (
-              <div key={f.title} className="card group">
-                <div className={`w-11 h-11 rounded-xl border flex items-center justify-center mb-4 ${f.bg} ${f.color}`}>
+            ].map((f, i) => (
+              <div key={f.title} className={`card group hover:-translate-y-1.5 hover:shadow-xl reveal reveal-delay-${i + 1}`}>
+                <div className={`w-11 h-11 rounded-xl border flex items-center justify-center mb-4 group-hover:rotate-3 transition-transform duration-200 ${f.bg} ${f.color}`}>
                   <f.Icon className="w-5 h-5" />
                 </div>
                 <h3 className="text-white font-bold text-[15px] mb-2">{f.title}</h3>
@@ -1000,8 +1007,8 @@ export default function HomePage() {
               { step: '01', Icon: Doc,      title: 'Collez le contenu',  desc: 'SMS, email, lien ou texte. Copiez-collez le contenu suspect.' },
               { step: '02', Icon: Sparkles, title: 'L\'IA analyse',       desc: 'Notre IA examine les signaux : urgence, liens suspects, usurpation, manipulation.' },
               { step: '03', Icon: Shield,   title: 'Verdict immédiat',   desc: 'Score 0–100, verdict clair, signaux détaillés et conseil personnalisé.' },
-            ].map(item => (
-              <div key={item.step} className="relative card-elevated pt-9">
+            ].map((item, i) => (
+              <div key={item.step} className={`relative card-elevated pt-9 hover:-translate-y-1 transition-transform duration-200 reveal reveal-delay-${i + 1}`}>
                 <div className="absolute -top-4 left-6">
                   <span className="bg-blue-600 text-white text-xs font-black px-3 py-1 rounded-full shadow-lg shadow-blue-600/25">
                     {item.step}
@@ -1013,60 +1020,6 @@ export default function HomePage() {
                 <h3 className="text-white font-bold text-base mb-2">{item.title}</h3>
                 <p className="text-slate-500 text-sm leading-relaxed">{item.desc}</p>
               </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ── Testimonials ────────────────────────────────────────────────────── */}
-      <section className="py-24 px-5 sm:px-8" aria-labelledby="testimonials-title">
-        <div className="max-w-5xl mx-auto">
-          <div className="text-center mb-14">
-            <h2 id="testimonials-title" className="text-3xl sm:text-4xl font-black text-white tracking-tight mb-3">
-              Ils font confiance à Surevia
-            </h2>
-            <div className="flex items-center justify-center gap-2 mt-3" aria-label="Note globale 4.9 sur 5">
-              {[1,2,3,4,5].map(s => <Star key={s} className="w-5 h-5 text-amber-400" />)}
-              <span className="text-white font-bold ml-2">4,9 / 5</span>
-              <span className="text-slate-500 text-sm">· 2 847 avis</span>
-            </div>
-          </div>
-
-          <div className="grid sm:grid-cols-3 gap-5">
-            {[
-              {
-                name: 'Marie L.', role: 'Retraitée, 62 ans',
-                gradient: 'from-violet-600 to-indigo-600', initials: 'ML',
-                text: 'Mon père a failli tomber dans un piège par SMS. Grâce à Surevia, j\'ai pu lui expliquer que c\'était une arnaque avant qu\'il rappelle.',
-              },
-              {
-                name: 'Thomas B.', role: 'Développeur, 34 ans',
-                gradient: 'from-blue-600 to-cyan-600', initials: 'TB',
-                text: 'Interface épurée, résultat instantané. Je ne me pose plus de questions sur les emails suspects. 5 secondes et je sais à quoi m\'en tenir.',
-              },
-              {
-                name: 'Isabelle R.', role: 'Infirmière, 47 ans',
-                gradient: 'from-emerald-600 to-teal-600', initials: 'IR',
-                text: 'Le plan Famille est parfait. Je surveille les messages douteux de mes parents depuis mon dashboard. La tranquillité d\'esprit n\'a pas de prix.',
-              },
-            ].map(t => (
-              <figure key={t.name} className="card flex flex-col">
-                <div className="flex gap-0.5 mb-4" aria-label="5 étoiles">
-                  {[1,2,3,4,5].map(s => <Star key={s} className="w-3.5 h-3.5 text-amber-400" />)}
-                </div>
-                <blockquote className="text-slate-300 text-sm leading-relaxed flex-1 mb-6">
-                  "{t.text}"
-                </blockquote>
-                <figcaption className="flex items-center gap-3">
-                  <div className={`w-10 h-10 rounded-full bg-gradient-to-br ${t.gradient} flex items-center justify-center text-xs font-black text-white flex-shrink-0`} aria-hidden="true">
-                    {t.initials}
-                  </div>
-                  <div>
-                    <p className="text-white font-bold text-sm">{t.name}</p>
-                    <p className="text-slate-500 text-xs">{t.role}</p>
-                  </div>
-                </figcaption>
-              </figure>
             ))}
           </div>
         </div>
@@ -1109,15 +1062,15 @@ export default function HomePage() {
           </div>
 
           <div className="grid sm:grid-cols-3 gap-5 items-stretch">
-            {PLANS.map(plan => {
+            {PLANS.map((plan, i) => {
               const price = (billingAnnual ? plan.annual : plan.monthly).toFixed(2).replace('.', ',')
               return (
                 <div
                   key={plan.name}
-                  className={`relative rounded-2xl flex flex-col transition-all duration-200 ${
+                  className={`relative rounded-2xl flex flex-col transition-all duration-250 reveal reveal-delay-${i + 1} ${
                     plan.popular
-                      ? 'p-7 border-2 border-blue-500/50 shadow-2xl shadow-blue-600/10 z-10'
-                      : 'p-7 border border-white/[0.07] hover:border-white/[0.13]'
+                      ? 'p-7 border-2 border-blue-500/50 shadow-2xl shadow-blue-600/10 z-10 hover:-translate-y-2 hover:shadow-blue-600/20'
+                      : 'p-7 border border-white/[0.07] hover:border-white/[0.13] hover:-translate-y-1.5 hover:shadow-xl'
                   }`}
                   style={{
                     background: plan.popular
@@ -1126,7 +1079,7 @@ export default function HomePage() {
                   }}
                 >
                   {plan.popular && (
-                    <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-gradient-to-r from-amber-400 to-orange-400 text-black text-[11px] font-black px-4 py-1 rounded-full whitespace-nowrap">
+                    <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-gradient-to-r from-amber-400 to-orange-400 text-black text-[11px] font-black px-4 py-1 rounded-full whitespace-nowrap animate-pulse-slow">
                       LE PLUS POPULAIRE
                     </div>
                   )}
@@ -1172,7 +1125,7 @@ export default function HomePage() {
       {/* ── Final CTA ───────────────────────────────────────────────────────── */}
       <section className="py-24 px-5 sm:px-8" aria-labelledby="cta-title">
         <div className="max-w-3xl mx-auto">
-          <div className="relative rounded-3xl p-10 sm:p-16 overflow-hidden text-center border border-blue-500/20"
+          <div className="relative rounded-3xl p-10 sm:p-16 overflow-hidden text-center border border-blue-500/20 reveal"
             style={{ background: 'linear-gradient(135deg, rgba(30,58,138,0.7) 0%, rgba(49,46,129,0.5) 100%)' }}>
             <div className="absolute -top-24 -right-24 w-72 h-72 rounded-full blur-3xl bg-indigo-600/15 pointer-events-none" aria-hidden="true" />
             <div className="relative">
@@ -1183,11 +1136,11 @@ export default function HomePage() {
                 Vos proches méritent d'être protégés
               </h2>
               <p className="text-blue-100/80 mb-9 leading-relaxed max-w-md mx-auto">
-                Rejoignez des milliers de familles françaises qui font confiance à Surevia chaque jour.
+                Analysez n'importe quel message suspect en 3 secondes. Gratuit pour commencer.
               </p>
               <div className="flex flex-col sm:flex-row gap-3 justify-center">
                 <Link href="/signup"
-                  className="flex items-center justify-center gap-2 bg-white text-blue-900 hover:bg-blue-50 font-black py-4 px-10 rounded-2xl transition-all shadow-2xl shadow-black/20 active:scale-[0.97]">
+                  className="flex items-center justify-center gap-2 bg-white text-blue-900 hover:bg-blue-50 hover:-translate-y-0.5 font-black py-4 px-10 rounded-2xl transition-all duration-200 shadow-2xl shadow-black/20 active:scale-[0.97]">
                   Commencer gratuitement
                   <Arrow className="w-4 h-4" />
                 </Link>

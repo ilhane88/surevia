@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { createBrowserClient } from '@/lib/supabase'
@@ -25,6 +25,11 @@ const NAV_ITEMS = [
     icon: 'M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 15.803 7.5 7.5 0 0016.803 15.803z',
   },
   {
+    href: '/dashboard/chat',
+    label: 'Assistant IA',
+    icon: 'M8.625 12a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H8.25m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H12m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0h-.375M21 12c0 4.556-4.03 8.25-9 8.25a9.764 9.764 0 01-2.555-.337A5.972 5.972 0 015.41 20.97a5.969 5.969 0 01-.474-.065 4.48 4.48 0 00.978-2.025c.09-.457-.133-.901-.467-1.226C3.93 16.178 3 14.189 3 12c0-4.556 4.03-8.25 9-8.25s9 3.694 9 8.25z',
+  },
+  {
     href: '/dashboard/history',
     label: 'Historique',
     icon: 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2',
@@ -39,6 +44,7 @@ const NAV_ITEMS = [
 const PAGE_TITLES: Record<string, string> = {
   '/dashboard':          'Tableau de bord',
   '/dashboard/scan':     'Analyser un contenu',
+  '/dashboard/chat':     'Assistant IA',
   '/dashboard/history':  'Historique',
   '/dashboard/settings': 'Paramètres',
 }
@@ -190,7 +196,7 @@ export default function DashboardShell({ children, displayName, plan, email }: P
             onClick={() => setMobileSidebarOpen(false)}
             aria-hidden="true"
           />
-          <aside className="relative w-64 bg-white border-r border-slate-200 flex flex-col shadow-xl">
+          <aside className="relative w-64 bg-white border-r border-slate-200 flex flex-col shadow-xl animate-slide-in-left">
             <div className="absolute top-3 right-3">
               <button
                 onClick={() => setMobileSidebarOpen(false)}
@@ -269,7 +275,7 @@ export default function DashboardShell({ children, displayName, plan, email }: P
                 {userMenuOpen && (
                   <>
                     <div className="fixed inset-0 z-10" onClick={() => setUserMenuOpen(false)} aria-hidden="true" />
-                    <div className="absolute right-0 mt-2 w-52 bg-white rounded-xl shadow-lg border border-slate-200 z-20 py-1 overflow-hidden">
+                    <div className="absolute right-0 mt-2 w-52 bg-white rounded-xl shadow-lg border border-slate-200 z-20 py-1 overflow-hidden animate-bounce-in-up">
                       <div className="px-4 py-3 border-b border-slate-100">
                         <p className="text-sm font-semibold text-slate-900 truncate">{displayName}</p>
                         <p className="text-xs text-slate-400 truncate mt-0.5">{email}</p>

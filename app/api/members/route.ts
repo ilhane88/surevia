@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { randomBytes } from 'crypto'
 import { z } from 'zod'
 import { createServerClient, createAdminClient } from '@/lib/supabase-server'
+import { sendInviteEmail } from '@/lib/email'
+import { rateLimit } from '@/lib/rate-limit'
 import type { User } from '@supabase/supabase-js'
 
 const FAMILLE_MAX_MEMBERS      = 5
@@ -10,8 +13,8 @@ const GET_DEFAULT_LIMIT = 50          // R2 : pagination par défaut
 const MemberSchema = z.object({
   name: z.string().min(1, 'Nom requis').max(100).trim(),
   relation: z.string().max(50).trim().optional().or(z.literal('')),
-  phone: z.string().max(20).trim().optional().or(z.literal('')),
-  email: z.string().email('Email invalide').optional().or(z.literal('')),
+  phone: z.string().min(1, 'Téléphone requis').max(20).trim(),
+  email: z.string().email('Email invalide'),
 })
 
 async function resolveUser(req: NextRequest): Promise<User | null> {
@@ -61,6 +64,10 @@ export async function POST(req: NextRequest) {
   const user = await resolveUser(req)
   if (!user) return NextResponse.json({ error: 'Non authentifié' }, { status: 401 })
 
+  if (!await rateLimit('members-post', user.id, { limit: 20, windowMs: 60 * 60 * 1000 })) {
+    return NextResponse.json({ error: 'Trop de tentatives. Réessayez plus tard.' }, { status: 429 })
+  }
+
   const admin = createAdminClient()
 
   const { data: profile } = await admin
@@ -82,6 +89,7 @@ export async function POST(req: NextRequest) {
       .from('protected_members')
       .select('*', { count: 'exact', head: true })
       .eq('owner_id', user.id)
+      .eq('is_active', true)
     if ((count ?? 0) >= FAMILLE_MAX_MEMBERS) {
       return NextResponse.json(
         { error: `Limite atteinte : le plan Famille permet ${FAMILLE_MAX_MEMBERS} proches maximum.` },
@@ -96,6 +104,7 @@ export async function POST(req: NextRequest) {
       .from('protected_members')
       .select('*', { count: 'exact', head: true })
       .eq('owner_id', user.id)
+      .eq('is_active', true)
     if ((count ?? 0) >= FAMILLE_PLUS_MAX_MEMBERS) {
       return NextResponse.json(
         { error: `Limite atteinte : le plan Famille+ permet ${FAMILLE_PLUS_MAX_MEMBERS} proches maximum.` },
@@ -130,6 +139,32 @@ export async function POST(req: NextRequest) {
     console.error('[Members POST]', error.message)
     return NextResponse.json({ error: 'Erreur lors de la création du proche.' }, { status: 500 })
   }
+
+  // Send invite email (non-blocking — member is already created)
+  try {
+    const { data: ownerProfile } = await admin
+      .from('profiles')
+      .select('full_name, email')
+      .eq('id', user.id)
+      .single()
+
+    const token = randomBytes(32).toString('hex')
+    await admin.from('family_invitations').insert({
+      owner_id: user.id,
+      email: email.toLowerCase(),
+      token,
+      status: 'pending',
+    })
+
+    await sendInviteEmail({
+      to: email,
+      ownerName: ownerProfile?.full_name ?? ownerProfile?.email ?? 'Votre proche',
+      token,
+    })
+  } catch (e) {
+    console.error('[Members POST] invite error:', e instanceof Error ? e.message : e)
+  }
+
   return NextResponse.json(data, { status: 201 })
 }
 
@@ -137,6 +172,10 @@ export async function POST(req: NextRequest) {
 export async function DELETE(req: NextRequest) {
   const user = await resolveUser(req)
   if (!user) return NextResponse.json({ error: 'Non authentifié' }, { status: 401 })
+
+  if (!await rateLimit('members-delete', user.id, { limit: 20, windowMs: 60 * 60 * 1000 })) {
+    return NextResponse.json({ error: 'Trop de tentatives. Réessayez plus tard.' }, { status: 429 })
+  }
 
   const { searchParams } = new URL(req.url)
   const id = searchParams.get('id')

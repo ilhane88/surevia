@@ -4,6 +4,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import Stripe from 'stripe'
 import { createServerClient } from '@/lib/supabase-server'
+import { rateLimit } from '@/lib/rate-limit'
 import { z } from 'zod'
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
@@ -30,6 +31,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Non authentifié' }, { status: 401 })
     }
 
+    if (!await rateLimit('subscribe', user.id, { limit: 10, windowMs: 60 * 60 * 1000 })) {
+      return NextResponse.json({ error: 'Trop de tentatives. Réessayez plus tard.' }, { status: 429 })
+    }
+
     // 2. Valider le plan demandé
     const body = await req.json()
     const parsed = SubscribeSchema.safeParse(body)
@@ -39,6 +44,11 @@ export async function POST(req: NextRequest) {
 
     const { plan } = parsed.data
     const priceId = PLANS[plan]
+
+    if (!priceId) {
+      console.error(`[Subscribe] Price ID manquant pour le plan: ${plan}`)
+      return NextResponse.json({ error: 'Configuration tarifaire manquante' }, { status: 500 })
+    }
 
     // 3. Récupérer le profil pour vérifier si déjà client Stripe
     const { data: profile } = await supabase

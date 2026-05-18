@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
+import Stripe from 'stripe'
 import { createAdminClient, createServerClient } from '@/lib/supabase-server'
+import { rateLimit } from '@/lib/rate-limit'
 
 export async function DELETE(req: NextRequest) {
   try {
@@ -21,7 +23,43 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ error: 'Non authentifié' }, { status: 401 })
     }
 
+    if (!await rateLimit('delete-account', user.id, { limit: 3, windowMs: 60 * 60 * 1000 })) {
+      return NextResponse.json({ error: 'Trop de tentatives. Réessayez plus tard.' }, { status: 429 })
+    }
+
+    // Re-vérifier le mot de passe avant toute suppression irréversible
+    const body = await req.json().catch(() => ({}))
+    const password = typeof body.password === 'string' ? body.password : ''
+    if (!password) {
+      return NextResponse.json({ error: 'Mot de passe requis.' }, { status: 400 })
+    }
+    const supabaseVerify = createServerClient()
+    const { error: verifyError } = await supabaseVerify.auth.signInWithPassword({
+      email: user.email!,
+      password,
+    })
+    if (verifyError) {
+      return NextResponse.json({ error: 'Mot de passe incorrect.' }, { status: 401 })
+    }
+
     const admin = createAdminClient()
+
+    // Annuler l'abonnement Stripe avant suppression (évite facturation post-résiliation)
+    const { data: profile } = await admin
+      .from('profiles')
+      .select('stripe_subscription_id')
+      .eq('id', user.id)
+      .single()
+
+    if (profile?.stripe_subscription_id && process.env.STRIPE_SECRET_KEY) {
+      try {
+        const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, { apiVersion: '2023-10-16' })
+        await stripe.subscriptions.cancel(profile.stripe_subscription_id)
+      } catch (stripeErr) {
+        console.error('[Delete Account] Stripe cancel failed:', stripeErr instanceof Error ? stripeErr.message : 'Unknown')
+        // On continue la suppression même si Stripe échoue
+      }
+    }
 
     // Suppression des données dans l'ordre (enfants avant parents)
     await admin.from('alerts').delete().eq('owner_id', user.id)
