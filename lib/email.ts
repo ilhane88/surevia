@@ -9,6 +9,7 @@ function getTransporter() {
       user: process.env.SMTP_USER,
       pass: process.env.SMTP_PASS,
     },
+    tls: { rejectUnauthorized: true },
   })
 }
 
@@ -171,13 +172,14 @@ function baseLayout(content: string, preheader = ''): string {
 // ============================================================
 
 function btnPrimary(href: string, label: string, color = '#3b82f6'): string {
+  const safeHref = escapeHtml(href)
   return `
   <table cellpadding="0" cellspacing="0" role="presentation" width="100%" style="margin:28px 0 4px;">
     <tr>
       <td align="center">
-        <!--[if mso]><v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="${href}" style="height:52px;v-text-anchor:middle;width:240px;" arcsize="19%" stroke="f" fillcolor="${color}"><w:anchorlock/><center style="color:#ffffff;font-family:sans-serif;font-size:15px;font-weight:700;">${label}</center></v:roundrect><![endif]-->
+        <!--[if mso]><v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="${safeHref}" style="height:52px;v-text-anchor:middle;width:240px;" arcsize="19%" stroke="f" fillcolor="${color}"><w:anchorlock/><center style="color:#ffffff;font-family:sans-serif;font-size:15px;font-weight:700;">${label}</center></v:roundrect><![endif]-->
         <!--[if !mso]><!-->
-        <a class="btn" href="${href}" style="display:inline-block;background:${color};color:#ffffff;font-size:15px;font-weight:700;padding:15px 36px;border-radius:10px;text-decoration:none;letter-spacing:-0.1px;">${label}</a>
+        <a class="btn" href="${safeHref}" style="display:inline-block;background:${color};color:#ffffff;font-size:15px;font-weight:700;padding:15px 36px;border-radius:10px;text-decoration:none;letter-spacing:-0.1px;">${label}</a>
         <!--<![endif]-->
       </td>
     </tr>
@@ -186,7 +188,7 @@ function btnPrimary(href: string, label: string, color = '#3b82f6'): string {
     <tr>
       <td align="center" style="padding-top:12px;color:#94a3b8;font-size:12px;">
         Ou copiez ce lien dans votre navigateur :<br/>
-        <a href="${href}" style="color:#3b82f6;font-size:11px;word-break:break-all;">${href}</a>
+        <a href="${safeHref}" style="color:#3b82f6;font-size:11px;word-break:break-all;">${safeHref}</a>
       </td>
     </tr>
   </table>`
@@ -541,7 +543,7 @@ export async function sendInviteAcceptedEmail({
   const safeOwner       = escapeHtml(ownerName || 'cher utilisateur')
   const safeMember      = escapeHtml(memberName)
   const safeMemberEmail = escapeHtml(memberEmail)
-  const preheader       = `${memberName} a rejoint votre famille Surevia. Vous recevrez désormais ses alertes.`
+  const preheader       = `${safeMember} a rejoint votre famille Surevia. Vous recevrez désormais ses alertes.`
 
   const content = `
     <!-- En-tête -->

@@ -82,34 +82,19 @@ export async function POST(req: NextRequest) {
     )
   }
 
-  // Limite max membres (plan famille)
-  if (profile.plan === 'famille') {
-    const { count } = await admin
-      .from('protected_members')
-      .select('*', { count: 'exact', head: true })
-      .eq('owner_id', user.id)
-      .eq('is_active', true)
-    if ((count ?? 0) >= FAMILLE_MAX_MEMBERS) {
-      return NextResponse.json(
-        { error: `Limite atteinte : le plan Famille permet ${FAMILLE_MAX_MEMBERS} proches maximum.` },
-        { status: 400 }
-      )
-    }
-  }
-
-  // Limite max membres (plan famille_plus)
-  if (profile.plan === 'famille_plus') {
-    const { count } = await admin
-      .from('protected_members')
-      .select('*', { count: 'exact', head: true })
-      .eq('owner_id', user.id)
-      .eq('is_active', true)
-    if ((count ?? 0) >= FAMILLE_PLUS_MAX_MEMBERS) {
-      return NextResponse.json(
-        { error: `Limite atteinte : le plan Famille+ permet ${FAMILLE_PLUS_MAX_MEMBERS} proches maximum.` },
-        { status: 400 }
-      )
-    }
+  // Limite max membres selon le plan
+  const maxMembers = profile.plan === 'famille_plus' ? FAMILLE_PLUS_MAX_MEMBERS : FAMILLE_MAX_MEMBERS
+  const planLabel  = profile.plan === 'famille_plus' ? 'Famille+' : 'Famille'
+  const { count: memberCount } = await admin
+    .from('protected_members')
+    .select('*', { count: 'exact', head: true })
+    .eq('owner_id', user.id)
+    .eq('is_active', true)
+  if ((memberCount ?? 0) >= maxMembers) {
+    return NextResponse.json(
+      { error: `Limite atteinte : le plan ${planLabel} permet ${maxMembers} proches maximum.` },
+      { status: 400 }
+    )
   }
 
   const body = await req.json()
