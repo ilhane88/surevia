@@ -134,13 +134,37 @@ export async function POST(req: NextRequest) {
 
     const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://surevia.fr'
     const redirectTo = `${APP_URL}/auth/callback?next=${encodeURIComponent('/update-password?from=invite')}`
-    const { data: linkData } = await admin.auth.admin.generateLink({
-      type: 'magiclink',
+
+    // Créer le compte auth si inexistant (generateLink échoue pour un email inconnu)
+    const { data: existingUser } = await admin.auth.admin.listUsers()
+    const userExists = existingUser?.users?.some(u => u.email === email)
+
+    if (!userExists) {
+      const { error: createErr } = await admin.auth.admin.createUser({
+        email,
+        email_confirm: true,
+        user_metadata: { full_name: name, phone },
+      })
+      if (createErr && !createErr.message?.toLowerCase().includes('already')) {
+        console.error('[Members createUser]', createErr.message)
+      } else {
+        // Lier le profil à l'owner
+        await admin.from('profiles').upsert(
+          { id: (await admin.auth.admin.getUserByEmail(email)).data.user?.id, email, full_name: name, phone, family_owner_id: user.id, plan: 'free' },
+          { onConflict: 'id' }
+        )
+      }
+    }
+
+    const { data: linkData, error: linkErr } = await admin.auth.admin.generateLink({
+      type: 'recovery',
       email,
       options: { redirectTo },
     })
 
-    if (linkData?.properties?.action_link) {
+    if (linkErr || !linkData?.properties?.action_link) {
+      console.error('[Members generateLink]', linkErr?.message)
+    } else {
       try {
         await sendInviteEmail({
           to: email,

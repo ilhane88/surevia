@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 
-const STORAGE_KEY = 'surevia_cookie_consent'
+const STORAGE_KEY = 'surevia_cookie_dismissed'
 
 export default function CookieBanner() {
   const [visible, setVisible] = useState(false)
@@ -24,7 +24,7 @@ export default function CookieBanner() {
   return (
     <div
       role="dialog"
-      aria-label="Consentement aux cookies"
+      aria-label="Information cookies"
       className="fixed bottom-0 left-0 right-0 z-50 p-4 sm:p-6"
     >
       <div className="max-w-3xl mx-auto bg-slate-900 border border-slate-700/60 rounded-2xl shadow-2xl shadow-black/40 p-5 flex flex-col sm:flex-row items-start sm:items-center gap-4">
@@ -40,7 +40,7 @@ export default function CookieBanner() {
           onClick={accept}
           className="flex-shrink-0 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 px-5 rounded-xl text-sm transition-all active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900"
         >
-          J'accepte
+          J'ai compris
         </button>
       </div>
     </div>

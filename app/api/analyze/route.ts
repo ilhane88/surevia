@@ -358,7 +358,7 @@ async function triggerFamilyAlert(analysisId: string, memberId: string, analysis
       status: 'pending',
     }).select('id').single()
 
-    // Envoyer l'email d'alerte via Resend
+    // Envoyer l'email d'alerte via SMTP
     const ownerProfile = (member as any).profiles
     if (ownerProfile?.email) {
       await sendFamilyAlertEmail({

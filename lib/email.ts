@@ -1,10 +1,11 @@
 import nodemailer from 'nodemailer'
 
 function getTransporter() {
+  const port = Number(process.env.SMTP_PORT) || 587
   return nodemailer.createTransport({
     host: process.env.SMTP_HOST || 'pro2.mail.ovh.net',
-    port: Number(process.env.SMTP_PORT) || 587,
-    secure: false,
+    port,
+    secure: port === 465,
     auth: {
       user: process.env.SMTP_USER,
       pass: process.env.SMTP_PASS,
@@ -16,7 +17,7 @@ function getTransporter() {
 async function sendEmail({ to, subject, preheader, html }: { to: string; subject: string; preheader?: string; html: string }) {
   const transporter = getTransporter()
   await transporter.sendMail({
-    from: `Surevia <${process.env.SMTP_FROM || 'noreply@surevia.fr'}>`,
+    from: process.env.SMTP_FROM || 'Surevia <noreply@surevia.fr>',
     to,
     subject,
     html,
@@ -543,7 +544,7 @@ export async function sendInviteAcceptedEmail({
   const safeOwner       = escapeHtml(ownerName || 'cher utilisateur')
   const safeMember      = escapeHtml(memberName)
   const safeMemberEmail = escapeHtml(memberEmail)
-  const preheader       = `${safeMember} a rejoint votre famille Surevia. Vous recevrez désormais ses alertes.`
+  const preheader       = `${memberName} a rejoint votre famille Surevia. Vous recevrez désormais ses alertes.`
 
   const content = `
     <!-- En-tête -->
