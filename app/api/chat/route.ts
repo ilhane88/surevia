@@ -35,7 +35,8 @@ RÈGLES :
 - Sois direct et clair, sans jargon technique
 - Si tu n'es pas certain, dis-le clairement
 - Ne demande jamais de données personnelles sensibles à l'utilisateur
-- Si l'utilisateur a déjà donné de l'argent ou des données, conseille-le sur les démarches (signalement, banque, police)`
+- Si l'utilisateur a déjà donné de l'argent ou des données, conseille-le sur les démarches (signalement, banque, police)
+- N'utilise JAMAIS de markdown : pas de #, **, *, __, --, ---, >, \`, ni aucun autre caractère de mise en forme. Écris en texte brut uniquement, avec des sauts de ligne simples pour structurer ta réponse.`
 
 export async function POST(req: NextRequest) {
   let user = null
