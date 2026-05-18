@@ -124,22 +124,13 @@ export default function ChatClient() {
         throw new Error(data.error || 'Erreur serveur')
       }
 
-      const reader = res.body?.getReader()
-      if (!reader) throw new Error('Pas de réponse')
-
-      const decoder = new TextDecoder()
-      let accumulated = ''
-
-      while (true) {
-        const { done, value } = await reader.read()
-        if (done) break
-        accumulated += decoder.decode(value, { stream: true })
-        setMessages(prev => {
-          const updated = [...prev]
-          updated[updated.length - 1] = { role: 'assistant', content: accumulated }
-          return updated
-        })
-      }
+      const data = await res.json()
+      const reply = typeof data.reply === 'string' ? data.reply : 'Réponse invalide.'
+      setMessages(prev => {
+        const updated = [...prev]
+        updated[updated.length - 1] = { role: 'assistant', content: reply }
+        return updated
+      })
     } catch (err: unknown) {
       if (err instanceof Error && err.name === 'AbortError') return
       const msg = err instanceof Error ? err.message : 'Connexion impossible. Réessayez.'
