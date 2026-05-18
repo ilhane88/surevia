@@ -66,8 +66,8 @@ async function checkRateLimit(ipHash: string, userId: string | null): Promise<{
     return { allowed: true, remaining: FREE_LIMIT - 1 }
   }
 
-  // Reset si la période est expirée
-  if (new Date(rateLimit.reset_at) < new Date()) {
+  // Reset si la période est expirée ou reset_at manquant
+  if (!rateLimit.reset_at || new Date(rateLimit.reset_at) < new Date()) {
     await admin
       .from('rate_limits')
       .update({ count: 1, reset_at: new Date(Date.now() + 24 * 3600 * 1000).toISOString() })
@@ -98,9 +98,19 @@ export async function POST(req: NextRequest) {
                '0.0.0.0'
     const ipHash = createHash('sha256').update(ip + (process.env.HASH_SECRET || 'surevia')).digest('hex')
 
-    // 2. Vérifier l'authentification (optionnelle pour les essais gratuits)
-    const supabase = createServerClient()
-    const { data: { user } } = await supabase.auth.getUser()
+    // 2. Vérifier l'authentification (cookies web ou Bearer token Android)
+    const admin = createAdminClient()
+    let user = null
+    const authHeader = req.headers.get('authorization')
+    if (authHeader?.startsWith('Bearer ')) {
+      const token = authHeader.substring(7)
+      const { data } = await admin.auth.getUser(token)
+      user = data.user
+    } else {
+      const supabase = createServerClient()
+      const { data } = await supabase.auth.getUser()
+      user = data.user
+    }
 
     // 3. Vérifier le rate limiting
     const { allowed, remaining } = await checkRateLimit(ipHash, user?.id || null)
@@ -123,7 +133,23 @@ export async function POST(req: NextRequest) {
 
     const { content, content_type, member_id } = parsed.data
 
-    // 5. Hasher le contenu (jamais stocker le texte brut = vie privée)
+    // 5a. Vérifier que le member_id appartient bien à l'utilisateur (anti-IDOR)
+    if (member_id) {
+      if (!user) {
+        return NextResponse.json({ error: 'Authentification requise pour cibler un membre.' }, { status: 401 })
+      }
+      const { data: ownedMember } = await admin
+        .from('protected_members')
+        .select('id')
+        .eq('id', member_id)
+        .eq('owner_id', user.id)
+        .single()
+      if (!ownedMember) {
+        return NextResponse.json({ error: 'Membre introuvable ou non autorisé.' }, { status: 403 })
+      }
+    }
+
+    // 5b. Hasher le contenu (jamais stocker le texte brut = vie privée)
     const contentHash = createHash('sha256').update(content).digest('hex')
 
     // 6. Appeler Claude pour l'analyse
@@ -146,7 +172,6 @@ export async function POST(req: NextRequest) {
     }
 
     // 8. Sauvegarder l'analyse en base (sans le contenu brut)
-    const admin = createAdminClient()
     const { data: savedAnalysis } = await admin
       .from('analyses')
       .insert({
@@ -192,7 +217,7 @@ export async function POST(req: NextRequest) {
     )
 
   } catch (error) {
-    console.error('[Analyze API Error]', error)
+    console.error('[Analyze API Error]', error instanceof Error ? error.message : 'Unknown error')
     return NextResponse.json(
       { error: 'INTERNAL_ERROR', message: 'Erreur interne. Veuillez réessayer.' },
       { status: 500 }
@@ -245,7 +270,7 @@ async function triggerFamilyAlert(analysisId: string, memberId: string, analysis
     }
 
   } catch (error) {
-    console.error('[Alert Error]', error)
+    console.error('[Alert Error]', error instanceof Error ? error.message : 'Unknown error')
     // Ne pas faire planter l'analyse principale si l'alerte échoue
   }
 }

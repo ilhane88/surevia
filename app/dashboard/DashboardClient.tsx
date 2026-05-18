@@ -59,7 +59,7 @@ export default function DashboardClient({ user, profile, analyses, members, just
   const displayName   = profile?.full_name || user.email?.split('@')[0] || 'Utilisateur'
   const firstName     = displayName.split(' ')[0]
   const canFamily     = plan === 'famille' || plan === 'famille_plus'
-  const maxMembers    = plan === 'famille' ? 5 : Infinity
+  const maxMembers    = plan === 'famille' ? 5 : plan === 'famille_plus' ? 10 : 0
   const canAddMember  = canFamily && members.length < maxMembers
 
   const totalAnalyses = analyses.length
@@ -391,7 +391,7 @@ export default function DashboardClient({ user, profile, analyses, members, just
               <div className="flex items-center justify-between mb-5">
                 <div>
                   <h2 className="font-bold text-slate-900 text-base">Proches protégés</h2>
-                  <p className="text-slate-500 text-sm mt-0.5">{members.length}{plan === 'famille' ? `/${maxMembers}` : ''} proche{members.length !== 1 ? 's' : ''}</p>
+                  <p className="text-slate-500 text-sm mt-0.5">{members.length}/{maxMembers} proche{members.length !== 1 ? 's' : ''}</p>
                 </div>
                 <button
                   onClick={() => { setAddError(null); setShowAddModal(true) }}
@@ -492,62 +492,76 @@ export default function DashboardClient({ user, profile, analyses, members, just
             </div>
             {plan === 'free' && (
               <div className="mt-4 bg-blue-50 border border-blue-100 rounded-xl p-4 text-sm text-blue-700">
-                Plan gratuit · Passez à un plan payant pour des analyses illimitées et la protection famille.
+                Plan gratuit · Passez au plan Solo pour des analyses illimitées, ou Famille pour protéger vos proches.
               </div>
             )}
           </div>
 
-          {plan === 'free' && (
-            <>
-              <p className="font-bold text-slate-900 text-sm">Choisissez un plan</p>
-              <div className="grid sm:grid-cols-3 gap-4">
-                {[
-                  { name: 'Solo',     price: '4,99',  features: ['Analyses illimitées', 'Historique 30 jours', 'Score détaillé'],  plan: 'solo',         popular: false },
-                  { name: 'Famille',  price: '9,99',  features: ['Tout Solo inclus', '5 proches protégés', 'Alertes famille'],    plan: 'famille',      popular: true  },
-                  { name: 'Famille+', price: '14,99', features: ['Tout Famille inclus', 'Proches illimités', 'Alertes SMS'],       plan: 'famille_plus', popular: false },
-                ].map((opt) => (
-                  <div key={opt.name} className={clsx(
-                    'relative rounded-2xl p-5 flex flex-col border',
-                    opt.popular
-                      ? 'bg-blue-600 border-blue-500 shadow-xl shadow-blue-600/20'
-                      : 'bg-white border-slate-200 shadow-sm hover:shadow-md transition-shadow'
-                  )}>
-                    {opt.popular && (
-                      <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-amber-400 text-white text-[11px] font-bold px-3 py-1 rounded-full shadow">
-                        POPULAIRE
-                      </div>
-                    )}
-                    <h4 className={clsx('font-bold text-lg mb-1', opt.popular ? 'text-white' : 'text-slate-900')}>{opt.name}</h4>
-                    <div className="flex items-end gap-1 mb-4">
-                      <span className={clsx('text-3xl font-extrabold tracking-tight', opt.popular ? 'text-white' : 'text-slate-900')}>{opt.price}€</span>
-                      <span className={clsx('text-sm pb-0.5', opt.popular ? 'text-blue-100' : 'text-slate-400')}>/mois</span>
-                    </div>
-                    <ul className="space-y-2.5 flex-1 mb-5">
-                      {opt.features.map((f) => (
-                        <li key={f} className="flex items-center gap-2 text-sm">
-                          <div className={clsx('w-4 h-4 rounded-full flex items-center justify-center flex-shrink-0', opt.popular ? 'bg-blue-500/40' : 'bg-blue-50')}>
-                            <svg className={clsx('w-2.5 h-2.5', opt.popular ? 'text-white' : 'text-blue-600')} fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" /></svg>
-                          </div>
-                          <span className={opt.popular ? 'text-white' : 'text-slate-600'}>{f}</span>
-                        </li>
-                      ))}
-                    </ul>
-                    <button
-                      onClick={() => handleSubscribe(opt.plan)}
-                      className={clsx(
-                        'w-full py-3 px-4 rounded-xl text-sm font-bold transition-all active:scale-[0.97]',
-                        opt.popular
-                          ? 'bg-white text-blue-700 hover:bg-blue-50 shadow-md'
-                          : 'bg-blue-600 text-white hover:bg-blue-700 shadow-md shadow-blue-600/20'
+          {(() => {
+            const PLAN_ORDER = ['free', 'solo', 'famille', 'famille_plus']
+            const ALL_PLANS = [
+              { name: 'Solo',     price: '4,99',  features: ['Analyses illimitées', 'Historique 30 jours', 'Score détaillé'], plan: 'solo' },
+              { name: 'Famille',  price: '9,99',  features: ['Tout Solo inclus', '5 proches protégés', 'Alertes famille'],   plan: 'famille' },
+              { name: 'Famille+', price: '14,99', features: ['Tout Famille inclus', '10 proches protégés', 'Alertes email prioritaires'],   plan: 'famille_plus' },
+            ]
+            const currentIdx   = PLAN_ORDER.indexOf(plan)
+            const visiblePlans = plan === 'free'
+              ? ALL_PLANS.map((p) => ({ ...p, badge: p.plan === 'famille' ? 'POPULAIRE' : null, highlight: p.plan === 'famille' }))
+              : ALL_PLANS
+                  .filter((p) => PLAN_ORDER.indexOf(p.plan) > currentIdx)
+                  .map((p, i, arr) => ({ ...p, badge: i === arr.length - 1 ? 'PREMIUM' : null, highlight: i === arr.length - 1 }))
+
+            if (visiblePlans.length === 0) return null
+
+            return (
+              <>
+                <p className="font-bold text-slate-900 text-sm">
+                  {plan === 'free' ? 'Choisissez un plan' : 'Passer à un plan supérieur'}
+                </p>
+                <div className={clsx('grid gap-4', visiblePlans.length === 1 ? 'sm:grid-cols-1 max-w-xs' : visiblePlans.length === 2 ? 'sm:grid-cols-2 max-w-lg' : 'sm:grid-cols-3')}>
+                  {visiblePlans.map((opt) => (
+                    <div key={opt.name} className={clsx(
+                      'relative rounded-2xl p-5 flex flex-col border',
+                      opt.highlight ? 'bg-blue-600 border-blue-500 shadow-xl shadow-blue-600/20' : 'bg-white border-slate-200 shadow-sm hover:shadow-md transition-shadow'
+                    )}>
+                      {opt.badge && (
+                        <div className={clsx(
+                          'absolute -top-3 left-1/2 -translate-x-1/2 text-white text-[11px] font-bold px-3 py-1 rounded-full shadow',
+                          opt.badge === 'PREMIUM' ? 'bg-amber-500' : 'bg-amber-400'
+                        )}>
+                          {opt.badge}
+                        </div>
                       )}
-                    >
-                      Souscrire
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
+                      <h4 className={clsx('font-bold text-lg mb-1', opt.highlight ? 'text-white' : 'text-slate-900')}>{opt.name}</h4>
+                      <div className="flex items-end gap-1 mb-4">
+                        <span className={clsx('text-3xl font-extrabold tracking-tight', opt.highlight ? 'text-white' : 'text-slate-900')}>{opt.price}€</span>
+                        <span className={clsx('text-sm pb-0.5', opt.highlight ? 'text-blue-100' : 'text-slate-400')}>/mois</span>
+                      </div>
+                      <ul className="space-y-2.5 flex-1 mb-5">
+                        {opt.features.map((f) => (
+                          <li key={f} className="flex items-center gap-2 text-sm">
+                            <div className={clsx('w-4 h-4 rounded-full flex items-center justify-center flex-shrink-0', opt.highlight ? 'bg-blue-500/40' : 'bg-blue-50')}>
+                              <svg className={clsx('w-2.5 h-2.5', opt.highlight ? 'text-white' : 'text-blue-600')} fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" /></svg>
+                            </div>
+                            <span className={opt.highlight ? 'text-white' : 'text-slate-600'}>{f}</span>
+                          </li>
+                        ))}
+                      </ul>
+                      <button
+                        onClick={() => handleSubscribe(opt.plan)}
+                        className={clsx(
+                          'w-full py-3 px-4 rounded-xl text-sm font-bold transition-all active:scale-[0.97]',
+                          opt.highlight ? 'bg-white text-blue-700 hover:bg-blue-50 shadow-md' : 'bg-blue-600 text-white hover:bg-blue-700 shadow-md shadow-blue-600/20'
+                        )}
+                      >
+                        {plan === 'free' ? 'Souscrire' : 'Passer à ce plan'}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )
+          })()}
         </div>
       )}
 

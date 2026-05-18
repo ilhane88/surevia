@@ -263,9 +263,9 @@ export default function SignupPage() {
           {/* Terms */}
           <p className="text-xs text-slate-400 text-center leading-relaxed">
             En créant un compte, vous acceptez nos{' '}
-            <a href="#" className="text-blue-600 hover:text-blue-700 font-medium">CGU</a>
+            <a href="/cgu" className="text-blue-600 hover:text-blue-700 font-medium">CGU</a>
             {' '}et notre{' '}
-            <a href="#" className="text-blue-600 hover:text-blue-700 font-medium">politique de confidentialité</a>.
+            <a href="/confidentialite" className="text-blue-600 hover:text-blue-700 font-medium">politique de confidentialité</a>.
           </p>
 
           {/* Submit */}

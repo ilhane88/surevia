@@ -38,7 +38,7 @@ export async function POST(req: NextRequest) {
       process.env.STRIPE_WEBHOOK_SECRET!
     )
   } catch (err) {
-    console.error('[Webhook] Signature invalide:', err)
+    console.error('[Webhook] Signature invalide:', err instanceof Error ? err.message : 'Unknown error')
     return NextResponse.json({ error: 'Signature invalide' }, { status: 400 })
   }
 
@@ -160,7 +160,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ received: true })
 
   } catch (error) {
-    console.error('[Webhook] Erreur traitement:', error)
+    console.error('[Webhook] Erreur traitement:', error instanceof Error ? error.message : 'Unknown error')
     return NextResponse.json({ error: 'Erreur traitement' }, { status: 500 })
   }
 }

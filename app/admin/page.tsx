@@ -1,7 +1,13 @@
-import { createAdminClient } from '@/lib/supabase-server'
+import { redirect } from 'next/navigation'
+import { createAdminClient, createServerClient } from '@/lib/supabase-server'
 import AdminClient from './AdminClient'
 
 export default async function AdminPage() {
+  const supabase = createServerClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  const adminEmails = (process.env.ADMIN_EMAILS || '').split(',').map(e => e.trim()).filter(Boolean)
+  if (!user?.email || !adminEmails.includes(user.email)) redirect('/dashboard')
+
   const admin = createAdminClient()
 
   // Stats globales
