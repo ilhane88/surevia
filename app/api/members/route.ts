@@ -35,8 +35,10 @@ export async function GET(req: NextRequest) {
   if (!user) return NextResponse.json({ error: 'Non authentifié' }, { status: 401 })
 
   const { searchParams } = new URL(req.url)
-  const limit  = Math.min(parseInt(searchParams.get('limit')  || String(GET_DEFAULT_LIMIT), 10), 100)
-  const offset = Math.max(parseInt(searchParams.get('offset') || '0', 10), 0)
+  const lRaw = parseInt(searchParams.get('limit')  ?? '', 10)
+  const oRaw = parseInt(searchParams.get('offset') ?? '', 10)
+  const limit  = Number.isFinite(lRaw) ? Math.min(Math.max(lRaw, 1), 100) : GET_DEFAULT_LIMIT
+  const offset = Number.isFinite(oRaw) ? Math.max(oRaw, 0) : 0
 
   const admin = createAdminClient()
 
@@ -97,7 +99,8 @@ export async function POST(req: NextRequest) {
     )
   }
 
-  const body = await req.json()
+  let body: unknown
+  try { body = await req.json() } catch { return NextResponse.json({ error: 'JSON invalide' }, { status: 400 }) }
   const parsed = MemberSchema.safeParse(body)
   if (!parsed.success) {
     return NextResponse.json(

@@ -5,8 +5,8 @@ import AdminClient from './AdminClient'
 export default async function AdminPage() {
   const supabase = createServerClient()
   const { data: { user } } = await supabase.auth.getUser()
-  const adminEmails = (process.env.ADMIN_EMAILS || '').split(',').map(e => e.trim()).filter(Boolean)
-  if (!user?.email || !adminEmails.includes(user.email)) redirect('/dashboard')
+  const adminEmails = (process.env.ADMIN_EMAILS || '').split(',').map(e => e.trim().toLowerCase()).filter(Boolean)
+  if (!user?.email || !adminEmails.includes(user.email.toLowerCase())) redirect('/dashboard')
 
   const admin = createAdminClient()
 
