@@ -25,7 +25,7 @@ export default function InvitePage() {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    fetch(`/api/invite?token=${token}`)
+    fetch(`/api/invite?token=${encodeURIComponent(token)}`)
       .then(r => r.json())
       .then(setData)
       .catch(() => setData({ valid: false, error: 'Impossible de valider l\'invitation.' }))

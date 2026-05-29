@@ -127,7 +127,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Erreur lors de la création du proche.' }, { status: 500 })
   }
 
-  // Send invite email (non-blocking — member is already created)
+  // Envoyer une invitation par email (non-bloquant — le membre est déjà créé)
   try {
     const { data: ownerProfile } = await admin
       .from('profiles')
@@ -136,49 +136,22 @@ export async function POST(req: NextRequest) {
       .single()
 
     const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://surevia.fr'
-    const redirectTo = `${APP_URL}/auth/callback?next=${encodeURIComponent('/update-password?from=invite')}`
+    const token = randomBytes(32).toString('hex')
 
-    // Créer le compte auth si inexistant (generateLink échoue pour un email inconnu)
-    const { data: existingUser } = await admin.auth.admin.listUsers()
-    const userExists = existingUser?.users?.some(u => u.email === email)
-
-    if (!userExists) {
-      const { error: createErr } = await admin.auth.admin.createUser({
-        email,
-        email_confirm: true,
-        user_metadata: { full_name: name, phone },
-      })
-      if (createErr && !createErr.message?.toLowerCase().includes('already')) {
-        console.error('[Members createUser]', createErr.message)
-      } else {
-        // Lier le profil à l'owner
-        await admin.from('profiles').upsert(
-          { id: (await admin.auth.admin.getUserByEmail(email)).data.user?.id, email, full_name: name, phone, family_owner_id: user.id, plan: 'free' },
-          { onConflict: 'id' }
-        )
-      }
-    }
-
-    const { data: linkData, error: linkErr } = await admin.auth.admin.generateLink({
-      type: 'recovery',
-      email,
-      options: { redirectTo },
+    await admin.from('family_invitations').insert({
+      owner_id: user.id,
+      email: email.toLowerCase(),
+      token,
+      status: 'pending',
+      expires_at: new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString(),
     })
 
-    if (linkErr || !linkData?.properties?.action_link) {
-      console.error('[Members generateLink]', linkErr?.message)
-    } else {
-      try {
-        await sendInviteEmail({
-          to: email,
-          ownerName: ownerProfile?.full_name ?? ownerProfile?.email ?? 'Votre proche',
-          memberName: name,
-          setPasswordUrl: linkData.properties.action_link,
-        })
-      } catch (emailErr) {
-        console.error('[Members sendEmail]', emailErr instanceof Error ? emailErr.message : emailErr)
-      }
-    }
+    await sendInviteEmail({
+      to: email,
+      ownerName: ownerProfile?.full_name ?? ownerProfile?.email ?? 'Votre proche',
+      memberName: name,
+      setPasswordUrl: `${APP_URL}/invite/${token}`,
+    })
   } catch (e) {
     console.error('[Members POST] invite error:', e instanceof Error ? e.message : e)
   }
