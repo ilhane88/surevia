@@ -35,7 +35,8 @@ RÈGLES :
 - Sois direct et clair, sans jargon technique
 - Si tu n'es pas certain, dis-le clairement
 - Ne demande jamais de données personnelles sensibles à l'utilisateur
-- Si l'utilisateur a déjà donné de l'argent ou des données, conseille-le sur les démarches (signalement, banque, police)`
+- Si l'utilisateur a déjà donné de l'argent ou des données, conseille-le sur les démarches (signalement, banque, police)
+- N'utilise JAMAIS de markdown : pas de #, **, *, __, --, ---, >, \`, ni aucun autre caractère de mise en forme. Écris en texte brut uniquement, avec des sauts de ligne simples pour structurer ta réponse.`
 
 export async function POST(req: NextRequest) {
   let user = null
@@ -76,22 +77,30 @@ export async function POST(req: NextRequest) {
     })
   }
 
-  const client = new Anthropic()
+  try {
+    const client = new Anthropic()
 
-  const message = await client.messages.create({
-    model: 'claude-sonnet-4-6',
-    max_tokens: 1024,
-    system: SYSTEM_PROMPT,
-    messages: parsed.data.messages.map(m => ({ role: m.role, content: m.content })),
-  })
+    const message = await client.messages.create({
+      model: 'claude-sonnet-4-6',
+      max_tokens: 1024,
+      system: SYSTEM_PROMPT,
+      messages: parsed.data.messages.map(m => ({ role: m.role, content: m.content })),
+    })
 
-  const reply = message.content[0].type === 'text' ? message.content[0].text : ''
+    const reply = message.content[0].type === 'text' ? message.content[0].text : ''
 
-  return new Response(JSON.stringify({ reply }), {
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Content-Type-Options': 'nosniff',
-      'Cache-Control': 'no-store',
-    },
-  })
+    return new Response(JSON.stringify({ reply }), {
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Content-Type-Options': 'nosniff',
+        'Cache-Control': 'no-store',
+      },
+    })
+  } catch (err) {
+    console.error('[Chat] Anthropic error:', err instanceof Error ? err.message : err)
+    return new Response(JSON.stringify({ error: 'Erreur lors de la génération de la réponse.' }), {
+      status: 500,
+      headers: { 'Content-Type': 'application/json' },
+    })
+  }
 }

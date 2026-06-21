@@ -8,9 +8,9 @@ const TrustedSchema = z.object({
   label: z.string().max(50).trim().optional(),
 })
 
-// Normalise un numéro pour la comparaison (retire espaces, tirets, points)
+// Normalise un numéro pour la comparaison (retire espaces, tirets, points, +, parenthèses)
 function normalizePhone(phone: string): string {
-  return phone.replace(/[\s\-\.]/g, '').toLowerCase()
+  return phone.replace(/[\s\-\.\+\(\)]/g, '').toLowerCase()
 }
 
 // ── GET /api/trusted-numbers — liste + lookup ──────────────────────────────────

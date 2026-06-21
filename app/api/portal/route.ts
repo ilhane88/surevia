@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Non authentifié' }, { status: 401 })
     }
 
-    if (!rateLimit('portal', user.id, { limit: 10, windowMs: 60 * 60 * 1000 })) {
+    if (!await rateLimit('portal', user.id, { limit: 10, windowMs: 60 * 60 * 1000 })) {
       return NextResponse.json({ error: 'Trop de tentatives. Réessayez plus tard.' }, { status: 429 })
     }
 

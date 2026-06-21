@@ -1,10 +1,20 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
+import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import { createBrowserClient } from '@/lib/supabase'
 import clsx from 'clsx'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 
 interface Props {
   children: React.ReactNode
@@ -60,38 +70,41 @@ const PLAN_LABELS: Record<string, string> = {
 }
 
 function NavLink({ item, active, onClick }: { item: typeof NAV_ITEMS[number]; active: boolean; onClick?: () => void }) {
+  const shouldReduce = useReducedMotion()
   return (
-    <Link
-      href={item.href}
-      onClick={onClick}
-      aria-current={active ? 'page' : undefined}
-      className={clsx(
-        'flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all duration-150 group',
-        active
-          ? 'bg-blue-50 text-blue-700 shadow-sm border border-blue-100'
-          : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50 border border-transparent'
-      )}
-    >
-      <svg
-        className={clsx('w-4 h-4 flex-shrink-0 transition-colors', active ? 'text-blue-600' : 'text-slate-400 group-hover:text-slate-600')}
-        fill="none"
-        stroke="currentColor"
-        viewBox="0 0 24 24"
-        aria-hidden="true"
+    <motion.div whileHover={shouldReduce ? {} : { x: 2 }} transition={{ duration: 0.15 }}>
+      <Link
+        href={item.href}
+        onClick={onClick}
+        aria-current={active ? 'page' : undefined}
+        className={clsx(
+          'flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all duration-150 group',
+          active
+            ? 'bg-blue-50 text-blue-700 shadow-sm border border-blue-100'
+            : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50 border border-transparent'
+        )}
       >
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d={item.icon} />
-      </svg>
-      {item.label}
-    </Link>
+        <svg
+          className={clsx('w-4 h-4 flex-shrink-0 transition-colors', active ? 'text-blue-600' : 'text-slate-400 group-hover:text-slate-600')}
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+        >
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d={item.icon} />
+        </svg>
+        {item.label}
+      </Link>
+    </motion.div>
   )
 }
 
 export default function DashboardShell({ children, displayName, plan, email }: Props) {
-  const pathname    = usePathname()
-  const router      = useRouter()
+  const pathname  = usePathname()
+  const router    = useRouter()
+  const shouldReduce = useReducedMotion()
   const [loggingOut, setLoggingOut]           = useState(false)
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
-  const [userMenuOpen, setUserMenuOpen]        = useState(false)
 
   const initials   = displayName.split(' ').map((w) => w[0]).join('').toUpperCase().slice(0, 2)
   const planLabel  = PLAN_LABELS[plan] ?? 'Gratuit'
@@ -113,13 +126,8 @@ export default function DashboardShell({ children, displayName, plan, email }: P
     <>
       {/* Logo */}
       <div className="px-5 h-16 flex items-center border-b border-slate-100 flex-shrink-0">
-        <Link href="/" className="flex items-center gap-2.5 group">
-          <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center shadow-sm shadow-blue-600/20 group-hover:bg-blue-700 transition-colors">
-            <svg className="w-[17px] h-[17px] text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-            </svg>
-          </div>
-          <span className="font-extrabold text-slate-900 tracking-tight text-lg">Surevia</span>
+        <Link href="/" className="flex items-center group">
+          <Image src="/logo-surevia-noir.png" alt="Surevia" width={400} height={113} className="h-8 w-auto" priority />
         </Link>
       </div>
 
@@ -188,30 +196,42 @@ export default function DashboardShell({ children, displayName, plan, email }: P
         <SidebarContent />
       </aside>
 
-      {/* ── Mobile sidebar overlay ─── */}
-      {mobileSidebarOpen && (
-        <div className="lg:hidden fixed inset-0 z-40 flex">
-          <div
-            className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm"
-            onClick={() => setMobileSidebarOpen(false)}
-            aria-hidden="true"
-          />
-          <aside className="relative w-64 bg-white border-r border-slate-200 flex flex-col shadow-xl animate-slide-in-left">
-            <div className="absolute top-3 right-3">
-              <button
-                onClick={() => setMobileSidebarOpen(false)}
-                className="p-2 rounded-xl text-slate-400 hover:text-slate-900 hover:bg-slate-50 transition-all"
-                aria-label="Fermer le menu"
-              >
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-            </div>
-            <SidebarContent onNavClick={() => setMobileSidebarOpen(false)} />
-          </aside>
-        </div>
-      )}
+      {/* ── Mobile sidebar overlay (animated) ─── */}
+      <AnimatePresence>
+        {mobileSidebarOpen && (
+          <div className="lg:hidden fixed inset-0 z-40 flex">
+            <motion.div
+              className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              onClick={() => setMobileSidebarOpen(false)}
+              aria-hidden="true"
+            />
+            <motion.aside
+              className="relative w-64 bg-white border-r border-slate-200 flex flex-col shadow-xl"
+              initial={{ x: shouldReduce ? 0 : -64, opacity: shouldReduce ? 0 : 1 }}
+              animate={{ x: 0, opacity: 1 }}
+              exit={{ x: shouldReduce ? 0 : -64, opacity: shouldReduce ? 0 : 1 }}
+              transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+            >
+              <div className="absolute top-3 right-3">
+                <button
+                  onClick={() => setMobileSidebarOpen(false)}
+                  className="p-2 rounded-xl text-slate-400 hover:text-slate-900 hover:bg-slate-50 transition-all"
+                  aria-label="Fermer le menu"
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+              <SidebarContent onNavClick={() => setMobileSidebarOpen(false)} />
+            </motion.aside>
+          </div>
+        )}
+      </AnimatePresence>
 
       {/* ── Main area ─── */}
       <div className="flex-1 lg:ml-64 flex flex-col min-h-dvh">
@@ -232,18 +252,13 @@ export default function DashboardShell({ children, displayName, plan, email }: P
                 </svg>
               </button>
               {/* Mobile logo */}
-              <div className="lg:hidden flex items-center gap-2">
-                <div className="w-6 h-6 bg-blue-600 rounded-md flex items-center justify-center" aria-hidden="true">
-                  <svg className="w-3.5 h-3.5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-                  </svg>
-                </div>
-                <span className="font-extrabold text-slate-900 tracking-tight">Surevia</span>
+              <div className="lg:hidden flex items-center">
+                <Image src="/app-surevia-noir.png" alt="Surevia" width={32} height={32} className="h-8 w-8" />
               </div>
               <h1 className="hidden lg:block text-[15px] font-bold text-slate-900">{pageTitle}</h1>
             </div>
 
-            {/* Right: notification + user menu */}
+            {/* Right: notification + user dropdown */}
             <div className="flex items-center gap-2">
               {/* Notification bell */}
               <button
@@ -255,70 +270,70 @@ export default function DashboardShell({ children, displayName, plan, email }: P
                 </svg>
               </button>
 
-              {/* User dropdown */}
-              <div className="relative">
-                <button
-                  onClick={() => setUserMenuOpen(!userMenuOpen)}
-                  className="flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-slate-50 transition-all border border-transparent hover:border-slate-200"
-                  aria-label="Menu utilisateur"
-                  aria-expanded={userMenuOpen}
-                >
-                  <div className="w-7 h-7 rounded-full bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center text-xs font-bold text-white flex-shrink-0" aria-hidden="true">
-                    {initials}
-                  </div>
-                  <span className="hidden sm:block text-sm font-semibold text-slate-700">{displayName.split(' ')[0]}</span>
-                  <svg className="w-3.5 h-3.5 text-slate-400 hidden sm:block" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                  </svg>
-                </button>
-
-                {userMenuOpen && (
-                  <>
-                    <div className="fixed inset-0 z-10" onClick={() => setUserMenuOpen(false)} aria-hidden="true" />
-                    <div className="absolute right-0 mt-2 w-52 bg-white rounded-xl shadow-lg border border-slate-200 z-20 py-1 overflow-hidden animate-bounce-in-up">
-                      <div className="px-4 py-3 border-b border-slate-100">
-                        <p className="text-sm font-semibold text-slate-900 truncate">{displayName}</p>
-                        <p className="text-xs text-slate-400 truncate mt-0.5">{email}</p>
-                      </div>
-                      <Link href="/dashboard/settings" onClick={() => setUserMenuOpen(false)}
-                        className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors"
-                      >
-                        <svg className="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
-                        </svg>
-                        Mon profil
-                      </Link>
-                      <Link href="/dashboard/settings?tab=billing" onClick={() => setUserMenuOpen(false)}
-                        className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors"
-                      >
-                        <svg className="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M2.25 8.25h19.5M2.25 9h19.5m-16.5 5.25h6m-6 2.25h3m-3.75 3h15a2.25 2.25 0 002.25-2.25V6.75A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25v10.5A2.25 2.25 0 004.5 19.5z" />
-                        </svg>
-                        Abonnement
-                      </Link>
-                      <div className="border-t border-slate-100 mt-1 pt-1">
-                        <button
-                          onClick={() => { setUserMenuOpen(false); handleLogout() }}
-                          className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 transition-colors"
-                        >
-                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-                          </svg>
-                          Déconnexion
-                        </button>
-                      </div>
+              {/* User dropdown — shadcn */}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    className="flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-slate-50 transition-all border border-transparent hover:border-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                    aria-label="Menu utilisateur"
+                  >
+                    <div className="w-7 h-7 rounded-full bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center text-xs font-bold text-white flex-shrink-0" aria-hidden="true">
+                      {initials}
                     </div>
-                  </>
-                )}
-              </div>
+                    <span className="hidden sm:block text-sm font-semibold text-slate-700">{displayName.split(' ')[0]}</span>
+                    <svg className="w-3.5 h-3.5 text-slate-400 hidden sm:block" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                    </svg>
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-52 bg-white border border-slate-200 shadow-lg rounded-xl py-1">
+                  <DropdownMenuLabel className="px-4 py-3 border-b border-slate-100">
+                    <p className="text-sm font-semibold text-slate-900 truncate">{displayName}</p>
+                    <p className="text-xs text-slate-400 truncate mt-0.5 font-normal">{email}</p>
+                  </DropdownMenuLabel>
+                  <DropdownMenuItem asChild>
+                    <Link href="/dashboard/settings" className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-slate-600 cursor-pointer">
+                      <svg className="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
+                      </svg>
+                      Mon profil
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <Link href="/dashboard/settings?tab=billing" className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-slate-600 cursor-pointer">
+                      <svg className="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M2.25 8.25h19.5M2.25 9h19.5m-16.5 5.25h6m-6 2.25h3m-3.75 3h15a2.25 2.25 0 002.25-2.25V6.75A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25v10.5A2.25 2.25 0 004.5 19.5z" />
+                      </svg>
+                      Abonnement
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator className="border-slate-100" />
+                  <DropdownMenuItem
+                    onClick={handleLogout}
+                    className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-red-600 cursor-pointer focus:bg-red-50 focus:text-red-700"
+                  >
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                    </svg>
+                    Déconnexion
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           </div>
         </header>
 
-        {/* Page content */}
-        <main id="main-content" className="flex-1">
+        {/* Page content — crossfade on route change */}
+        <motion.main
+          key={pathname}
+          id="main-content"
+          className="flex-1"
+          initial={{ opacity: 0, y: shouldReduce ? 0 : 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.3, ease: 'easeOut' }}
+        >
           {children}
-        </main>
+        </motion.main>
 
         {/* Mobile bottom nav */}
         <nav className="lg:hidden sticky bottom-0 z-20 bg-white border-t border-slate-200 shadow-lg" aria-label="Navigation mobile">

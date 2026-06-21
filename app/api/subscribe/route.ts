@@ -53,9 +53,18 @@ export async function POST(req: NextRequest) {
     // 3. Récupérer le profil pour vérifier si déjà client Stripe
     const { data: profile } = await supabase
       .from('profiles')
-      .select('stripe_customer_id, email')
+      .select('stripe_customer_id, stripe_subscription_id, email')
       .eq('id', user.id)
       .single()
+
+    // Si abonnement actif → rediriger vers le portail Stripe pour changer de plan
+    if (profile?.stripe_subscription_id) {
+      const portalSession = await stripe.billingPortal.sessions.create({
+        customer: profile.stripe_customer_id!,
+        return_url: `${process.env.NEXT_PUBLIC_APP_URL}/dashboard`,
+      })
+      return NextResponse.json({ url: portalSession.url })
+    }
 
     // 4. Créer la session Checkout Stripe
     const sessionParams: Stripe.Checkout.SessionCreateParams = {

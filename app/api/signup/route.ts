@@ -1,14 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { createAdminClient } from '@/lib/supabase-server'
+import { rateLimit } from '@/lib/rate-limit'
 import { createHmac } from 'crypto'
 import { sendWelcomeEmail, sendInviteAcceptedEmail } from '@/lib/email'
 
-// ── In-memory rate limiter (resets on cold start, suffisant pour MVP) ─────────
-const signupAttempts = new Map<string, { count: number; resetAt: number }>()
-const RATE_LIMIT  = 5
-const RATE_WINDOW = 10 * 60 * 1000  // 10 minutes
-const MIN_ELAPSED = 2500             // ms minimum pour remplir un formulaire humainement
+const MIN_ELAPSED = 2500  // ms minimum pour remplir un formulaire humainement
 
 function ipHash(req: NextRequest): string {
   const ip =
@@ -19,18 +16,6 @@ function ipHash(req: NextRequest): string {
     .update(ip)
     .digest('hex')
     .slice(0, 16)
-}
-
-function allowedByRateLimit(hash: string): boolean {
-  const now  = Date.now()
-  const entry = signupAttempts.get(hash)
-  if (!entry || now > entry.resetAt) {
-    signupAttempts.set(hash, { count: 1, resetAt: now + RATE_WINDOW })
-    return true
-  }
-  if (entry.count >= RATE_LIMIT) return false
-  entry.count++
-  return true
 }
 
 export async function POST(req: NextRequest) {
@@ -53,8 +38,8 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    // ── 3. Rate limiting IP ───────────────────────────────────────────────────
-    if (!allowedByRateLimit(ipHash(req))) {
+    // ── 3. Rate limiting IP (persistant via Supabase, résiste aux cold starts) ─
+    if (!await rateLimit('signup', ipHash(req), { limit: 5, windowMs: 10 * 60 * 1000 })) {
       return NextResponse.json(
         { error: 'Trop de tentatives. Réessayez dans quelques minutes.' },
         { status: 429 }

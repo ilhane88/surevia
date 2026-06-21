@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { randomBytes } from 'crypto'
 import { z } from 'zod'
 import { createServerClient, createAdminClient } from '@/lib/supabase-server'
 import { sendInviteEmail } from '@/lib/email'
@@ -36,8 +35,10 @@ export async function GET(req: NextRequest) {
   if (!user) return NextResponse.json({ error: 'Non authentifié' }, { status: 401 })
 
   const { searchParams } = new URL(req.url)
-  const limit  = Math.min(parseInt(searchParams.get('limit')  || String(GET_DEFAULT_LIMIT), 10), 100)
-  const offset = Math.max(parseInt(searchParams.get('offset') || '0', 10), 0)
+  const lRaw = parseInt(searchParams.get('limit')  ?? '', 10)
+  const oRaw = parseInt(searchParams.get('offset') ?? '', 10)
+  const limit  = Number.isFinite(lRaw) ? Math.min(Math.max(lRaw, 1), 100) : GET_DEFAULT_LIMIT
+  const offset = Number.isFinite(oRaw) ? Math.max(oRaw, 0) : 0
 
   const admin = createAdminClient()
 
@@ -83,37 +84,23 @@ export async function POST(req: NextRequest) {
     )
   }
 
-  // Limite max membres (plan famille)
-  if (profile.plan === 'famille') {
-    const { count } = await admin
-      .from('protected_members')
-      .select('*', { count: 'exact', head: true })
-      .eq('owner_id', user.id)
-      .eq('is_active', true)
-    if ((count ?? 0) >= FAMILLE_MAX_MEMBERS) {
-      return NextResponse.json(
-        { error: `Limite atteinte : le plan Famille permet ${FAMILLE_MAX_MEMBERS} proches maximum.` },
-        { status: 400 }
-      )
-    }
+  // Limite max membres selon le plan
+  const maxMembers = profile.plan === 'famille_plus' ? FAMILLE_PLUS_MAX_MEMBERS : FAMILLE_MAX_MEMBERS
+  const planLabel  = profile.plan === 'famille_plus' ? 'Famille+' : 'Famille'
+  const { count: memberCount } = await admin
+    .from('protected_members')
+    .select('*', { count: 'exact', head: true })
+    .eq('owner_id', user.id)
+    .eq('is_active', true)
+  if ((memberCount ?? 0) >= maxMembers) {
+    return NextResponse.json(
+      { error: `Limite atteinte : le plan ${planLabel} permet ${maxMembers} proches maximum.` },
+      { status: 400 }
+    )
   }
 
-  // Limite max membres (plan famille_plus)
-  if (profile.plan === 'famille_plus') {
-    const { count } = await admin
-      .from('protected_members')
-      .select('*', { count: 'exact', head: true })
-      .eq('owner_id', user.id)
-      .eq('is_active', true)
-    if ((count ?? 0) >= FAMILLE_PLUS_MAX_MEMBERS) {
-      return NextResponse.json(
-        { error: `Limite atteinte : le plan Famille+ permet ${FAMILLE_PLUS_MAX_MEMBERS} proches maximum.` },
-        { status: 400 }
-      )
-    }
-  }
-
-  const body = await req.json()
+  let body: unknown
+  try { body = await req.json() } catch { return NextResponse.json({ error: 'JSON invalide' }, { status: 400 }) }
   const parsed = MemberSchema.safeParse(body)
   if (!parsed.success) {
     return NextResponse.json(
@@ -140,7 +127,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Erreur lors de la création du proche.' }, { status: 500 })
   }
 
-  // Send invite email (non-blocking — member is already created)
+  // Envoyer une invitation par email (non-bloquant — le membre est déjà créé)
   try {
     const { data: ownerProfile } = await admin
       .from('profiles')
@@ -148,18 +135,22 @@ export async function POST(req: NextRequest) {
       .eq('id', user.id)
       .single()
 
+    const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://surevia.fr'
     const token = randomBytes(32).toString('hex')
+
     await admin.from('family_invitations').insert({
       owner_id: user.id,
       email: email.toLowerCase(),
       token,
       status: 'pending',
+      expires_at: new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString(),
     })
 
     await sendInviteEmail({
       to: email,
       ownerName: ownerProfile?.full_name ?? ownerProfile?.email ?? 'Votre proche',
-      token,
+      memberName: name,
+      setPasswordUrl: `${APP_URL}/invite/${token}`,
     })
   } catch (e) {
     console.error('[Members POST] invite error:', e instanceof Error ? e.message : e)

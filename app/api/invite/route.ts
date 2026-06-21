@@ -122,7 +122,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Créer/mettre à jour le profil avec toutes les infos famille
-    await admin.from('profiles').upsert(
+    const { error: upsertError } = await admin.from('profiles').upsert(
       {
         id: newUserId,
         email,
@@ -134,13 +134,23 @@ export async function POST(req: NextRequest) {
       { onConflict: 'id' }
     )
 
-    // Envoyer l'email d'invitation avec le lien de mot de passe
-    await sendInviteEmail({
-      to: email,
-      ownerName: profile?.full_name ?? profile?.email ?? 'Un proche',
-      memberName: name,
-      setPasswordUrl: linkData.properties.action_link,
-    })
+    if (upsertError) {
+      console.error('[Invite upsertProfile]', upsertError.message)
+      await admin.auth.admin.deleteUser(newUserId)
+      return NextResponse.json({ error: 'Erreur lors de la création du profil.' }, { status: 500 })
+    }
+
+    // Envoyer l'email d'invitation
+    try {
+      await sendInviteEmail({
+        to: email,
+        ownerName: profile?.full_name ?? profile?.email ?? 'Un proche',
+        memberName: name,
+        setPasswordUrl: linkData.properties.action_link,
+      })
+    } catch (emailErr) {
+      console.error('[Invite sendEmail]', emailErr instanceof Error ? emailErr.message : emailErr)
+    }
 
     return NextResponse.json({ ok: true })
   } catch (err) {

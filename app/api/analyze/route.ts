@@ -225,7 +225,7 @@ export async function POST(req: NextRequest) {
     // 5c. Vérifier si l'expéditeur est dans la liste blanche de numéros vérifiés
     const { sender_phone } = parsed.data
     if (sender_phone && user && (content_type === 'sms' || content_type === 'call')) {
-      const normalized = sender_phone.replace(/[\s\-\.]/g, '').toLowerCase()
+      const normalized = sender_phone.replace(/[\s\-\.\+\(\)]/g, '').toLowerCase()
       const { data: trusted } = await admin
         .from('trusted_numbers')
         .select('id, label')
@@ -297,7 +297,7 @@ export async function POST(req: NextRequest) {
           .eq('id', user.id)
           .single()
         if (scannerProfile?.family_owner_id) {
-          triggerLinkedMemberAlert(savedAnalysis.id, user.id, scannerProfile, analysis)
+          triggerLinkedMemberAlert(savedAnalysis.id, user.id, scannerProfile, analysis).catch(() => {})
         }
       }
     }
@@ -336,7 +336,7 @@ export async function POST(req: NextRequest) {
 // ============================================================
 // Alerte famille (asynchrone, non bloquante)
 // ============================================================
-async function triggerFamilyAlert(analysisId: string, memberId: string, analysis: any) {
+async function triggerFamilyAlert(analysisId: string, memberId: string, analysis: z.infer<typeof ClaudeResponseSchema>) {
   try {
     const admin = createAdminClient()
 
@@ -358,7 +358,7 @@ async function triggerFamilyAlert(analysisId: string, memberId: string, analysis
       status: 'pending',
     }).select('id').single()
 
-    // Envoyer l'email d'alerte via Resend
+    // Envoyer l'email d'alerte via SMTP
     const ownerProfile = (member as any).profiles
     if (ownerProfile?.email) {
       await sendFamilyAlertEmail({
@@ -390,7 +390,7 @@ async function triggerLinkedMemberAlert(
   analysisId: string,
   memberId: string,
   memberProfile: { family_owner_id: string; full_name: string | null; email: string | null },
-  analysis: any
+  analysis: z.infer<typeof ClaudeResponseSchema>
 ) {
   try {
     const admin = createAdminClient()

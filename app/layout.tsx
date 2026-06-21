@@ -1,7 +1,11 @@
 import type { Metadata } from 'next'
-import { Plus_Jakarta_Sans } from 'next/font/google'
+import { Plus_Jakarta_Sans, Geist } from 'next/font/google'
 import CookieBanner from '@/components/CookieBanner'
+import { Toaster } from '@/components/ui/toaster'
 import './globals.css'
+import { cn } from "@/lib/utils";
+
+const geist = Geist({subsets:['latin'],variable:'--font-sans'});
 
 const jakarta = Plus_Jakarta_Sans({
   subsets: ['latin'],
@@ -29,15 +33,20 @@ export const metadata: Metadata = {
     description: 'Détectez les arnaques en secondes. Protégez vos proches avec des alertes en temps réel.',
   },
   robots: { index: true, follow: true },
+  icons: {
+    icon: '/app-surevia-noir.png',
+    apple: '/app-surevia-blanc.png',
+  },
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="fr" className={jakarta.variable}>
+    <html lang="fr" className={cn("dark font-sans", geist.variable, jakarta.variable)}>
       <body className="antialiased min-h-screen bg-[#080d17] text-white">
         <a href="#main-content" className="skip-nav">Aller au contenu principal</a>
         {children}
         <CookieBanner />
+        <Toaster />
       </body>
     </html>
   )

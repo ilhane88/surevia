@@ -62,10 +62,16 @@ export async function DELETE(req: NextRequest) {
     }
 
     // Suppression des données dans l'ordre (enfants avant parents)
-    await admin.from('alerts').delete().eq('owner_id', user.id)
-    await admin.from('analyses').delete().eq('user_id', user.id)
-    await admin.from('protected_members').delete().eq('owner_id', user.id)
-    await admin.from('profiles').delete().eq('id', user.id)
+    const deletions: Array<{ table: string; col: string }> = [
+      { table: 'alerts',            col: 'owner_id' },
+      { table: 'analyses',          col: 'user_id'  },
+      { table: 'protected_members', col: 'owner_id' },
+      { table: 'profiles',          col: 'id'       },
+    ]
+    for (const { table, col } of deletions) {
+      const { error: delErr } = await admin.from(table).delete().eq(col, user.id)
+      if (delErr) throw new Error(`[Delete ${table}] ${delErr.message}`)
+    }
 
     // Suppression du compte auth (RGPD - droit à l'effacement)
     const { error } = await admin.auth.admin.deleteUser(user.id)

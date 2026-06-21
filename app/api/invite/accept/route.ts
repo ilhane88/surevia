@@ -27,7 +27,7 @@ export async function POST(req: NextRequest) {
     if (new Date(invitation.expires_at) < new Date()) {
       return NextResponse.json({ error: 'Invitation expirée.' }, { status: 410 })
     }
-    if (invitation.email !== user.email) {
+    if (invitation.email !== user.email?.toLowerCase()) {
       return NextResponse.json({ error: 'Cet email ne correspond pas à l\'invitation.' }, { status: 403 })
     }
 
